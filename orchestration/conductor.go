@@ -142,9 +142,11 @@ type ConductorConfig struct {
 	// a non-nil slice — possibly empty — replaces it wholesale, so a host can
 	// extend the exemption to its own long-running tools (e.g. MCP-backed
 	// tools with no internal timeout that legitimately wait on a slow server).
-	// It is consumed wherever the ceiling itself applies (the main executor
-	// here); a host launcher that builds subagent executors mirrors it via the
-	// same setter.
+	// The wait tools are exempt unconditionally and are NOT governed by this
+	// slice (agent's alwaysExemptWaitTools): no replacement — not even an
+	// empty one — can hand them to the ceiling. It is consumed wherever the
+	// ceiling itself applies (the main executor here); a host launcher that
+	// builds subagent executors mirrors it via the same setter.
 	ToolCallTimeoutExemptTools []string
 
 	// UserMessageSource, when non-nil, is installed on the Executor via

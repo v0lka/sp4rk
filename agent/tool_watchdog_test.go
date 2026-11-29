@@ -460,6 +460,23 @@ func TestDefaultToolCallTimeoutExemptTools_BuiltinSet(t *testing.T) {
 	}
 }
 
+// TestAlwaysExemptWaitTools_MatchesDefault pins the invariant the
+// alwaysExemptWaitTools comment declares: the unconditionally exempt set is
+// exactly the three wait tools, and each of them also sits in the replaceable
+// default set. An extra entry would silently widen the unconditional
+// exemption; a dropped entry would desynchronize the two sets the comment
+// asks to keep in sync.
+func TestAlwaysExemptWaitTools_MatchesDefault(t *testing.T) {
+	if len(alwaysExemptWaitTools) != 3 {
+		t.Errorf("alwaysExemptWaitTools holds %d names, want exactly the three wait tools", len(alwaysExemptWaitTools))
+	}
+	for name := range alwaysExemptWaitTools {
+		if _, ok := defaultToolCallTimeoutExemptTools[name]; !ok {
+			t.Errorf("alwaysExemptWaitTools entry %q is absent from defaultToolCallTimeoutExemptTools: the sets have drifted", name)
+		}
+	}
+}
+
 // TestExecutor_WaitToolsCeilingExempt pins the wait tools' exemption from the
 // per-call ceiling by name: they block on the delegations they await by
 // design, so a ceiling would fail a healthy poll.
@@ -472,6 +489,48 @@ func TestExecutor_WaitToolsCeilingExempt(t *testing.T) {
 	}
 	if exec.isToolCallTimeoutExempt("wait_for_nothing") {
 		t.Error("a name outside the exempt set must not be exempt")
+	}
+}
+
+// TestExecutor_WaitToolsExemptRegardlessOfReplacementSet pins the
+// unconditional half of the wait tools' ceiling exemption: replacing the set
+// wholesale — or clearing it entirely — bounds ordinary tools again but must
+// never hand the wait tools to the ceiling. Parking the loop on a wall clock
+// is the waits' entire purpose (their own clamp bounds them), so the
+// exemption is their functional contract, not a tunable default.
+func TestExecutor_WaitToolsExemptRegardlessOfReplacementSet(t *testing.T) {
+	exec := NewExecutor(&mockLLMCaller{}, newMockToolExecutor(), 5)
+
+	// A replacement set that names a host tool but omits the waits must not
+	// un-exempt the waits.
+	exec.SetToolCallTimeoutExempt("some_host_tool", "ask_user")
+	for _, name := range []string{"wait", "wait_for_one", "wait_for_all"} {
+		if !exec.isToolCallTimeoutExempt(name) {
+			t.Errorf("replacement set without %q must still exempt it", name)
+		}
+	}
+	if !exec.isToolCallTimeoutExempt("some_host_tool") {
+		t.Error("the replacement set must exempt the host tool it names")
+	}
+
+	// Clearing the set entirely bounds ordinary tools again but never the waits.
+	exec.SetToolCallTimeoutExempt()
+	for _, name := range []string{"wait", "wait_for_one", "wait_for_all"} {
+		if !exec.isToolCallTimeoutExempt(name) {
+			t.Errorf("cleared set must still exempt %q", name)
+		}
+	}
+	if exec.isToolCallTimeoutExempt("some_host_tool") {
+		t.Error("a cleared set must stop exempting host tools")
+	}
+	if exec.isToolCallTimeoutExempt("any_mcp_tool") {
+		t.Error("a cleared set must not exempt tools nobody named")
+	}
+	// A default non-wait name stops being exempt once the set is cleared: the
+	// instance set alone governs everything but the waits, so an erroneous
+	// non-wait entry in alwaysExemptWaitTools would surface here.
+	if exec.isToolCallTimeoutExempt("ask_user") {
+		t.Error("a cleared set must stop exempting ask_user: non-wait names are governed by the instance set alone")
 	}
 }
 
@@ -520,7 +579,9 @@ func TestExecutor_SetToolCallTimeoutExempt_ExemptToolSurvivesCeiling(t *testing.
 }
 
 // TestExecutor_SetToolCallTimeoutExempt_ClearRestoresBound: clearing the set
-// (no names) bounds every tool again.
+// (no names) bounds every ordinary tool again — the wait tools stay exempt
+// unconditionally (see alwaysExemptWaitTools), so this test's block_tool is
+// the ordinary-tool witness.
 func TestExecutor_SetToolCallTimeoutExempt_ClearRestoresBound(t *testing.T) {
 	blocking := newBlockingToolExecutor()
 	t.Cleanup(func() { close(blocking.release) })

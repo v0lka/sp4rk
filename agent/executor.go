@@ -655,7 +655,9 @@ type Executor struct {
 	// goal approval) or on sub-work (a blocking delegate, a synchronously
 	// executed plan) — and must not fail the whole run when the ceiling fires.
 	// Defaulted to defaultToolCallTimeoutExemptTools in NewExecutor; hosts may
-	// extend or replace it via SetToolCallTimeoutExempt.
+	// extend or replace it via SetToolCallTimeoutExempt. The wait tools are
+	// exempt regardless of this field (see alwaysExemptWaitTools) — a
+	// replacement or cleared set can never hand them to the ceiling.
 	toolCallTimeoutExempt map[string]struct{}
 
 	// toolWatchdogInterval is this executor's pause-poll cadence for a tool
@@ -1013,7 +1015,11 @@ func (e *Executor) SetToolCallTimeout(timeout time.Duration) { e.toolCallTimeout
 // design — ask_user, declare_plan, propose_goal, a blocking delegate, a
 // synchronously executed plan — and must not fail the whole run when the
 // ceiling fires. Passing no names (or only empty strings) clears the
-// exemption so every tool is bounded. Must be called before Run.
+// exemption so every ordinary tool is bounded again. The wait tools
+// (wait, wait_for_one, wait_for_all) are NOT governed by this set — they are
+// exempt unconditionally, because parking the loop on a wall-clock wait is
+// their entire purpose and no replacement, not even a cleared map, may hand
+// them to the ceiling (see alwaysExemptWaitTools). Must be called before Run.
 func (e *Executor) SetToolCallTimeoutExempt(names ...string) {
 	m := make(map[string]struct{}, len(names))
 	for _, n := range names {
@@ -1029,8 +1035,14 @@ func (e *Executor) SetToolCallTimeoutExempt(names ...string) {
 }
 
 // isToolCallTimeoutExempt reports whether name is exempt from the per-tool-call
-// ceiling.
+// ceiling. The wait tools are exempt unconditionally (alwaysExemptWaitTools) —
+// their wall-clock parking is their entire purpose — so they stay exempt even
+// when the instance set was replaced or cleared; every other name comes from
+// the instance set alone.
 func (e *Executor) isToolCallTimeoutExempt(name string) bool {
+	if _, ok := alwaysExemptWaitTools[name]; ok {
+		return true
+	}
 	_, ok := e.toolCallTimeoutExempt[name]
 	return ok
 }
