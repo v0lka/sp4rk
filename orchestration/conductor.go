@@ -58,13 +58,11 @@ type ConductorConfig struct {
 	NonCacheableTools []string
 
 	// StopTools lists ordinary tool names that TERMINATE the ReAct loop when
-	// they execute successfully (see agent.Executor.SetStopTools). The host
-	// uses it to enforce a turn boundary at the executor level: e.g. the c0wrk
-	// goal loop marks declare_goal_status as a stop tool so a per-turn working
-	// run ends the moment the agent declares its goal status, letting the loop
-	// advance turn-by-turn and enforce its turn budget without depending on the
-	// model to stop calling tools. A failed call to a stop tool never terminates
-	// the run. Empty (default) preserves the previous behavior.
+	// they execute successfully (see agent.Executor.SetStopTools). A host can
+	// use it to enforce a turn boundary at the executor level: the run ends
+	// the moment the listed tool executes successfully, without depending on
+	// the model to stop calling tools. A failed call to a stop tool never
+	// terminates the run. Empty (default) preserves the previous behavior.
 	StopTools []string
 
 	// ConversationHistory holds prior user/assistant exchanges from the

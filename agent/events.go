@@ -3,6 +3,7 @@ package agent
 import (
 	"time"
 
+	"github.com/v0lka/sp4rk/llm"
 	"github.com/v0lka/sp4rk/tools"
 )
 
@@ -83,12 +84,38 @@ type ToolResultKindEvents interface {
 	ToolResultWithKind(stepNum, callIdx, resultLen int, preview string, isError bool, kind tools.ToolErrorKind)
 }
 
-func emitToolResultWithKind(emitter Events, stepNum, callIdx, resultLen int, preview string, isError bool, kind tools.ToolErrorKind) {
+// ToolResultImagesEvents optionally lets an emitter receive the image content
+// blocks (tools.ToolResult.Images — screenshots, rendered previews) of a tool
+// result alongside the base payload and the typed error class, so a host can
+// render thumbnails or otherwise consume the visual result at emission time.
+// Precedence mirrors ToolResultKindEvents: an Events implementation with this
+// method receives ONLY the images-bearing call for a result (the kind rides
+// its kind argument), one with ToolResultKindEvents alone keeps receiving the
+// kind-bearing call, and a base-only emitter keeps receiving the base
+// ToolResult call — exactly one of the three is invoked per result, never a
+// combination. images is nil for every no-result path (rejections, parse
+// errors, truncation) and for results that carried no image blocks.
+type ToolResultImagesEvents interface {
+	ToolResultWithImages(stepNum, callIdx, resultLen int, preview string, isError bool, kind tools.ToolErrorKind, images []llm.ContentBlock)
+}
+
+// emitToolResultFull is the single funnel behind every tool-result emission:
+// it routes to the richest seam the emitter implements, exactly one call per
+// result (Images > Kind > base).
+func emitToolResultFull(emitter Events, stepNum, callIdx, resultLen int, preview string, isError bool, kind tools.ToolErrorKind, images []llm.ContentBlock) {
+	if withImages, ok := emitter.(ToolResultImagesEvents); ok {
+		withImages.ToolResultWithImages(stepNum, callIdx, resultLen, preview, isError, kind, images)
+		return
+	}
 	if withKind, ok := emitter.(ToolResultKindEvents); ok {
 		withKind.ToolResultWithKind(stepNum, callIdx, resultLen, preview, isError, kind)
 		return
 	}
 	emitter.ToolResult(stepNum, callIdx, resultLen, preview, isError)
+}
+
+func emitToolResultWithKind(emitter Events, stepNum, callIdx, resultLen int, preview string, isError bool, kind tools.ToolErrorKind) {
+	emitToolResultFull(emitter, stepNum, callIdx, resultLen, preview, isError, kind, nil)
 }
 
 // NoopEvents is a no-op implementation of Events.

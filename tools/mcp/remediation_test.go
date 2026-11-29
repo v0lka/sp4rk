@@ -401,43 +401,41 @@ func TestServer_Close_NoInFlightCallIsPrompt(t *testing.T) {
 	}
 }
 
-// TestExtractTextFromContent_NonTextIsJSON verifies finding 63: every
-// non-text content type is delivered as its JSON encoding — valid, parseable,
-// and tagged with its MCP content type — never as a Go value dump, and never
-// via the lossy fmt.Sprintf default arm of mcp.GetTextFromContent.
+// TestExtractTextFromContent_NonTextIsJSON verifies finding 63 for the
+// content types that keep the legacy JSON delivery: audio, resource links and
+// embedded resources are delivered as their JSON encoding — valid, parseable,
+// and tagged with their MCP content type — never as a Go value dump, and
+// never via the lossy fmt.Sprintf default arm of mcp.GetTextFromContent.
+// Image content no longer rides this path: it maps into ToolResult.Images
+// (see TestExtractTextFromContent_ImageContent and the cap tests in
+// mcptool_images_test.go).
 func TestExtractTextFromContent_NonTextIsJSON(t *testing.T) {
-	t.Run("image", func(t *testing.T) {
-		result := extractTextFromContent(mcp.NewImageContent("base64data", "image/png"))
-		if !json.Valid([]byte(result)) {
-			t.Fatalf("image content is not valid JSON: %q", result)
-		}
-		if !strings.Contains(result, `"type":"image"`) {
-			t.Errorf("image content JSON lacks its type tag: %s", result)
-		}
-		if !strings.Contains(result, "base64data") {
-			t.Errorf("image content JSON lacks the data: %s", result)
-		}
-	})
 	t.Run("audio", func(t *testing.T) {
-		result := extractTextFromContent(mcp.NewAudioContent("audiodata", "audio/mp3"))
-		if !json.Valid([]byte(result)) {
-			t.Fatalf("audio content is not valid JSON: %q", result)
+		text, block := extractTextFromContent(mcp.NewAudioContent("audiodata", "audio/mp3"))
+		if !json.Valid([]byte(text)) {
+			t.Fatalf("audio content is not valid JSON: %q", text)
 		}
-		if !strings.Contains(result, `"type":"audio"`) {
-			t.Errorf("audio content JSON lacks its type tag: %s", result)
+		if !strings.Contains(text, `"type":"audio"`) {
+			t.Errorf("audio content JSON lacks its type tag: %s", text)
+		}
+		if block != nil {
+			t.Errorf("audio content must not produce an image block, got %+v", block)
 		}
 	})
-	t.Run("convertMCPResult", func(t *testing.T) {
+	t.Run("convertMCPResult-image-goes-to-blocks", func(t *testing.T) {
 		// End to end through convertMCPResult: an image-only result must not
-		// degrade into a Go struct dump.
+		// degrade into a Go struct dump — nor into a JSON text dump anymore;
+		// it rides the image channel. The payload is canonical base64 of a
+		// REAL image because the boundary sheds malformed encodings and
+		// normalizes the surviving payload to a decodable JPEG.
 		result := convertMCPResult(&mcp.CallToolResult{
-			Content: []mcp.Content{mcp.NewImageContent("base64data", "image/png")},
+			Content: []mcp.Content{mcp.NewImageContent(mustTestImageB64(t, 8, 6), "image/png")},
 		})
-		if !json.Valid([]byte(result.Content)) {
-			t.Fatalf("converted content is not valid JSON: %q", result.Content)
-		}
 		if strings.Contains(result.Content, "ImageContent") {
 			t.Errorf("converted content looks like a Go value dump: %q", result.Content)
+		}
+		if len(result.Images) != 1 || result.Images[0].MediaType != "image/jpeg" {
+			t.Errorf("expected the image on the image channel, got %+v", result.Images)
 		}
 	})
 }

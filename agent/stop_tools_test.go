@@ -18,19 +18,19 @@ import (
 func TestExecutor_StopTool_TerminatesRun(t *testing.T) {
 	mockLLM := &mockLLMCaller{
 		responses: []*llm.ChatResponse{
-			llmResponseWithToolCall("declaring", "declare_goal_status", json.RawMessage(`{"status":"not_met"}`)),
+			llmResponseWithToolCall("declaring", "declare_done", json.RawMessage(`{"status":"not_met"}`)),
 			// Must never be reached — the stop tool ends the run above.
 			llmResponseWithToolCall("more work", "bash_exec", json.RawMessage(`{"command":"echo no"}`)),
 		},
 	}
 	mockTools := newMockToolExecutor()
-	mockTools.results["declare_goal_status"] = tools.ToolResult{Content: "Verdict recorded: goal NOT YET MET."}
+	mockTools.results["declare_done"] = tools.ToolResult{Content: "Verdict recorded: goal NOT YET MET."}
 
 	exec := newExecutorDefaultHITL(mockLLM, mockTools, &mockTokenCounter{}, 10, nil, false, ToolResultBudget{}, defaultCircuitBreakerConfig)
-	exec.SetStopTools("declare_goal_status")
+	exec.SetStopTools("declare_done")
 
 	result, err := exec.Run(context.Background(), []tools.ToolDescriptor{
-		{Name: "declare_goal_status", Description: "declare", Source: "core"},
+		{Name: "declare_done", Description: "declare", Source: "core"},
 		{Name: "bash_exec", Description: "exec", Source: "core"},
 	}, newMockContextManager())
 	if err != nil {
@@ -49,7 +49,7 @@ func TestExecutor_StopTool_TerminatesRun(t *testing.T) {
 		t.Errorf("LLM called %d times, want 1 — the run must end on the stop tool, not call the model again", len(mockLLM.calls))
 	}
 	for _, c := range mockTools.calls {
-		if c.Name != "declare_goal_status" {
+		if c.Name != "declare_done" {
 			t.Errorf("tool %q executed after the stop tool — the run must end immediately", c.Name)
 		}
 	}
@@ -61,18 +61,18 @@ func TestExecutor_StopTool_TerminatesRun(t *testing.T) {
 func TestExecutor_StopTool_FailedCallDoesNotTerminate(t *testing.T) {
 	mockLLM := &mockLLMCaller{
 		responses: []*llm.ChatResponse{
-			llmResponseWithToolCall("declaring", "declare_goal_status", json.RawMessage(`{"status":"not_met"}`)),
+			llmResponseWithToolCall("declaring", "declare_done", json.RawMessage(`{"status":"not_met"}`)),
 			llmResponseFinish("done after the failed stop call", "wrapped up"),
 		},
 	}
 	mockTools := newMockToolExecutor()
-	mockTools.results["declare_goal_status"] = tools.ToolResult{Content: "validation error: bad input", IsError: true}
+	mockTools.results["declare_done"] = tools.ToolResult{Content: "validation error: bad input", IsError: true}
 
 	exec := newExecutorDefaultHITL(mockLLM, mockTools, &mockTokenCounter{}, 10, nil, false, ToolResultBudget{}, defaultCircuitBreakerConfig)
-	exec.SetStopTools("declare_goal_status")
+	exec.SetStopTools("declare_done")
 
 	result, err := exec.Run(context.Background(), []tools.ToolDescriptor{
-		{Name: "declare_goal_status", Description: "declare", Source: "core"},
+		{Name: "declare_done", Description: "declare", Source: "core"},
 	}, newMockContextManager())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -90,7 +90,7 @@ func TestExecutor_StopTool_FailedCallDoesNotTerminate(t *testing.T) {
 // going" behavior.
 func TestExecutor_SetStopTools_Clears(t *testing.T) {
 	exec := NewExecutor(&mockLLMCaller{}, newMockToolExecutor(), 10)
-	exec.SetStopTools("declare_goal_status")
+	exec.SetStopTools("declare_done")
 	if len(exec.stopTools) != 1 {
 		t.Fatalf("stopTools = %v, want one entry", exec.stopTools)
 	}
@@ -108,13 +108,13 @@ func TestExecutor_SetStopTools_Clears(t *testing.T) {
 // terminator also fires when the stop tool is invoked as a sub-call of the
 // `batch` meta-tool: the run ends inside the batch (the trailing sub-call never
 // executes) and the model is never called again. Without this a model that
-// batched its declare_goal_status call would silently keep working past its
+// batched its declare_done call would silently keep working past its
 // verdict, defeating the bounded-turn guarantee the stop tool exists to provide.
 func TestExecutor_StopTool_TerminatesRunInsideBatch(t *testing.T) {
 	batchInput, err := json.Marshal(map[string]any{
 		"calls": []map[string]any{
 			{"tool": "bash_exec", "input": map[string]string{"command": "echo a"}},
-			{"tool": "declare_goal_status", "input": map[string]string{"status": "not_met", "reason": "one more pass"}},
+			{"tool": "declare_done", "input": map[string]string{"status": "not_met", "reason": "one more pass"}},
 			{"tool": "bash_exec", "input": map[string]string{"command": "echo b"}},
 		},
 	})
@@ -130,15 +130,15 @@ func TestExecutor_StopTool_TerminatesRunInsideBatch(t *testing.T) {
 		},
 	}
 	mockTools := newMockToolExecutor()
-	mockTools.results["declare_goal_status"] = tools.ToolResult{Content: "Verdict recorded: goal NOT YET MET."}
+	mockTools.results["declare_done"] = tools.ToolResult{Content: "Verdict recorded: goal NOT YET MET."}
 
 	exec := newExecutorDefaultHITL(mockLLM, mockTools, &mockTokenCounter{}, 10, nil, false, ToolResultBudget{}, defaultCircuitBreakerConfig)
-	exec.SetStopTools("declare_goal_status")
+	exec.SetStopTools("declare_done")
 
 	result, err := exec.Run(context.Background(), []tools.ToolDescriptor{
 		{Name: tools.ToolBatch, Description: "batch", Source: "core"},
 		{Name: "bash_exec", Description: "exec", Source: "core"},
-		{Name: "declare_goal_status", Description: "declare", Source: "core"},
+		{Name: "declare_done", Description: "declare", Source: "core"},
 	}, newMockContextManager())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -170,15 +170,15 @@ func TestExecutor_StopTool_TerminatesRunInsideBatch(t *testing.T) {
 func TestExecutor_StopTool_FinishGuardRejectsTermination(t *testing.T) {
 	mockLLM := &mockLLMCaller{
 		responses: []*llm.ChatResponse{
-			llmResponseWithToolCall("declaring", "declare_goal_status", json.RawMessage(`{"status":"not_met"}`)),
+			llmResponseWithToolCall("declaring", "declare_done", json.RawMessage(`{"status":"not_met"}`)),
 			llmResponseFinish("wrapped up after the nudge", "done"),
 		},
 	}
 	mockTools := newMockToolExecutor()
-	mockTools.results["declare_goal_status"] = tools.ToolResult{Content: "Verdict recorded: goal NOT YET MET."}
+	mockTools.results["declare_done"] = tools.ToolResult{Content: "Verdict recorded: goal NOT YET MET."}
 
 	exec := newExecutorDefaultHITL(mockLLM, mockTools, &mockTokenCounter{}, 10, nil, false, ToolResultBudget{}, defaultCircuitBreakerConfig)
-	exec.SetStopTools("declare_goal_status")
+	exec.SetStopTools("declare_done")
 	guardCalls := 0
 	exec.SetFinishGuard(func(context.Context) error {
 		guardCalls++
@@ -189,7 +189,7 @@ func TestExecutor_StopTool_FinishGuardRejectsTermination(t *testing.T) {
 	})
 
 	result, err := exec.Run(context.Background(), []tools.ToolDescriptor{
-		{Name: "declare_goal_status", Description: "declare", Source: "core"},
+		{Name: "declare_done", Description: "declare", Source: "core"},
 	}, newMockContextManager())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)

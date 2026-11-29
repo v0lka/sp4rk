@@ -58,7 +58,7 @@ func TestConvertToResponsesInput_MapsHistoryFunctionCallNames(t *testing.T) {
 		},
 		{Role: "tool", ToolCallID: "call-1", Content: "ok"},
 	}
-	items := convertToResponsesInput(msgs, nil, mapping)
+	items := convertToResponsesInput(msgs, nil, mapping, false)
 	var historyName string
 	for _, item := range items {
 		if item.OfFunctionCall != nil {
@@ -83,7 +83,7 @@ func TestConvertToResponsesInput_MapsHistoryFunctionCallNames(t *testing.T) {
 			},
 		},
 	}
-	items = convertToResponsesInput(hallucinated, nil, nil)
+	items = convertToResponsesInput(hallucinated, nil, nil, false)
 	if len(items) != 1 || items[0].OfFunctionCall == nil {
 		t.Fatalf("items = %+v, want one function_call item", items)
 	}

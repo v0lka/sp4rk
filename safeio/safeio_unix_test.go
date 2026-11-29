@@ -4,6 +4,7 @@ package safeio
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -192,5 +193,39 @@ func TestOpenFile_RefusesFifoViaFstat(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "not a regular file") {
 		t.Fatalf("OpenFile(FIFO) err = %v, want it to mention a non-regular file", err)
+	}
+}
+
+// TestReadFileNoFollow_RefusesSymlinkAndReadsRegular pins the read-side
+// no-follow contract: a final-component symlink is refused at the open
+// (kernel-side, no Lstat→ReadFile swap window), a regular file reads with the
+// same error contract as ReadFile, and a missing file still reports
+// fs.ErrNotExist.
+func TestReadFileNoFollow_RefusesSymlinkAndReadsRegular(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "real")
+	if err := os.WriteFile(target, []byte("payload"), 0o644); err != nil {
+		t.Fatalf("seed real file: %v", err)
+	}
+	link := filepath.Join(dir, "tool-link.png")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatalf("plant symlink: %v", err)
+	}
+
+	data, err := ReadFileNoFollow(link)
+	if err == nil {
+		t.Fatalf("ReadFileNoFollow followed a final symlink, got %d bytes", len(data))
+	}
+	if !errors.Is(err, syscall.ELOOP) {
+		t.Fatalf("ReadFileNoFollow err = %v, want a refusal wrapping syscall.ELOOP", err)
+	}
+
+	got, err := ReadFileNoFollow(target)
+	if err != nil || string(got) != "payload" {
+		t.Fatalf("regular file read = %q, %v, want \"payload\", nil", got, err)
+	}
+
+	if _, err := ReadFileNoFollow(filepath.Join(dir, "absent")); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("missing file err = %v, want fs.ErrNotExist", err)
 	}
 }

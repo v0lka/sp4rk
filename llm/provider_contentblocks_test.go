@@ -79,7 +79,7 @@ func TestAnthropicProvider_ConvertMessage_ContentBlocks(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result, err := p.convertMessage(tt.msg, nil)
+			result, err := p.convertMessage(tt.msg, nil, false)
 			if err != nil {
 				t.Fatalf("convertMessage(%+v) unexpected error: %v", tt.msg, err)
 			}
@@ -219,7 +219,7 @@ func TestOpenAIProvider_ConvertRequestMessage_ContentBlocks(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := p.convertRequestMessage(tt.msg, nil)
+			result := p.convertRequestMessage(tt.msg, nil, false)
 			if result.OfUser == nil {
 				t.Fatalf("convertRequestMessage(%+v) expected user message, got nil", tt.msg)
 			}
@@ -323,7 +323,7 @@ func TestConvertToResponsesInput_ContentBlocks(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			items := convertToResponsesInput(tt.messages, nil, nil)
+			items := convertToResponsesInput(tt.messages, nil, nil, false)
 			if len(items) != tt.wantItemCount {
 				t.Fatalf("convertToResponsesInput got %d items, want %d", len(items), tt.wantItemCount)
 			}

@@ -92,6 +92,20 @@ const estimatedTokensPerImage = 765
 // image-heavy Anthropic conversations.
 const estimatedAnthropicTokensPerImage = 85
 
+// ImageTokenEstimator is an OPTIONAL capability interface a TokenCounter can
+// implement to expose the per-image token estimate it applies when counting
+// messages that carry image content blocks (see countContentTokens). Consumers
+// outside the counting path — e.g. ContextTokenTracker.AddImageDelta, which
+// must estimate image tokens for delta text that never passes through
+// CountMessages — type-assert it and fall back to the conservative
+// estimatedTokensPerImage default when a counter does not implement it, so
+// adding the capability never breaks existing implementations.
+type ImageTokenEstimator interface {
+	// ImageTokenEstimate returns the per-image token estimate this counter
+	// applies. Zero means "images are not counted" (a disabled counter).
+	ImageTokenEstimate() int
+}
+
 // countContentTokens returns the token count for a message's content,
 // accounting for structured content blocks when present. When the message has
 // non-empty ContentBlocks (after normalization), text blocks are counted via
@@ -143,6 +157,10 @@ func (c *SimpleTokenCounter) Count(text string) int {
 	}
 	return (len(text) + estimatedTokensPerChar - 1) / estimatedTokensPerChar // ceiling division
 }
+
+// ImageTokenEstimate exposes SimpleTokenCounter's per-image estimate
+// (estimatedTokensPerImage, or the Anthropic override set by NewTokenCounter).
+func (c *SimpleTokenCounter) ImageTokenEstimate() int { return c.imageTokenEstimate }
 
 // CountMessages returns the total approximate token count across all messages,
 // including role, content (or structured content blocks), tool-call
@@ -198,6 +216,10 @@ func (c *TiktokenCounter) Count(text string) int {
 	tokens := c.tkm.Encode(text, nil, nil)
 	return len(tokens)
 }
+
+// ImageTokenEstimate exposes TiktokenCounter's per-image estimate
+// (estimatedTokensPerImage; tiktoken counters are OpenAI-oriented).
+func (c *TiktokenCounter) ImageTokenEstimate() int { return c.imageTokenEstimate }
 
 // CountMessages returns the total exact token count across all messages,
 // including role, content (or structured content blocks), tool-call
@@ -283,6 +305,30 @@ func (t *ContextTokenTracker) AddDelta(text string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.pendingDelta += t.predictive.Count(text)
+}
+
+// AddImageDelta adds the estimated token count of n image content blocks to
+// pendingDelta, using the predictive counter's own per-image estimate (the
+// ImageTokenEstimator capability: estimatedTokensPerImage by default, the
+// Anthropic override for "anthropic-api" counters). A counter that does not
+// implement the capability is charged the conservative default; a counter
+// exposing a zero estimate (e.g. a disabled noop counter) adds nothing, so
+// the "token accounting silently disabled" contract is preserved. No-op for
+// n <= 0.
+func (t *ContextTokenTracker) AddImageDelta(n int) {
+	if n <= 0 {
+		return
+	}
+	estimate := estimatedTokensPerImage
+	if est, ok := t.predictive.(ImageTokenEstimator); ok {
+		estimate = est.ImageTokenEstimate()
+	}
+	if estimate <= 0 {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.pendingDelta += n * estimate
 }
 
 // Correct updates lastKnownUsed with the actual API input tokens and resets pendingDelta.

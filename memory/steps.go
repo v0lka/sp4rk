@@ -49,6 +49,35 @@ func isNudgeOnlyStep(thought, reasoningContent string, reasoningItems []llm.Reas
 		nudge != ""
 }
 
+// toolMsgFromStep renders a step's tool message for the compaction paths:
+// Observation trimmed (with the "(no output)" placeholder), image blocks
+// flattened to "[image attached]" appended to the content — the verbatim
+// frozen prefix must not carry base64 payloads, mirroring the user-side
+// userMessageText flattening — and the ToolCallID bound. Mirrors the
+// ContextWindow.buildToolMsg live rendering minus mutation/pruning/injection
+// defense (compaction has its own eviction semantics).
+func toolMsgFromStep(step sdkagent.Step) llm.Message {
+	observation := strings.TrimRight(step.Observation, strutil.InvisibleTrimSet)
+	if observation == "" {
+		observation = "(no output)"
+	}
+	if len(step.Images) > 0 {
+		observation += flattenedToolImages(len(step.Images))
+	}
+	return llm.Message{
+		Role:       "tool",
+		Content:    observation,
+		ToolCallID: step.Action.ID,
+	}
+}
+
+// flattenedToolImages renders n image blocks as the compaction-only
+// "[image attached]" placeholder run — one placeholder per image, directly
+// concatenated, exactly as userMessageText flattens user-message images.
+func flattenedToolImages(n int) string {
+	return strings.Repeat("[image attached]", n)
+}
+
 // stepsToMessages converts a slice of Steps to LLM messages.
 // Each standalone step (ResponseGroup == 0) produces:
 // 1. An assistant message with Thought as content and Action as ToolCalls
@@ -92,15 +121,7 @@ func stepsToMessages(steps []sdkagent.Step) []llm.Message {
 			// Add individual tool result messages
 			for _, gs := range groupSteps {
 				if gs.Action.ID != "" {
-					observation := strings.TrimRight(gs.Observation, strutil.InvisibleTrimSet)
-					if observation == "" {
-						observation = "(no output)"
-					}
-					messages = append(messages, llm.Message{
-						Role:       "tool",
-						Content:    observation,
-						ToolCallID: gs.Action.ID,
-					})
+					messages = append(messages, toolMsgFromStep(gs))
 				}
 			}
 
@@ -124,15 +145,7 @@ func stepsToMessages(steps []sdkagent.Step) []llm.Message {
 			// Nudge-only step: skip the empty assistant placeholder.
 
 			if step.Action.ID != "" {
-				observation := strings.TrimRight(step.Observation, strutil.InvisibleTrimSet)
-				if observation == "" {
-					observation = "(no output)"
-				}
-				messages = append(messages, llm.Message{
-					Role:       "tool",
-					Content:    observation,
-					ToolCallID: step.Action.ID,
-				})
+				messages = append(messages, toolMsgFromStep(step))
 			}
 
 			if nudge != "" {

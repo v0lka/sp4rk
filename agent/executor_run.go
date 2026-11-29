@@ -1229,7 +1229,7 @@ func (e *Executor) processSingleToolCall(
 	isUntrusted := e.tools.IsToolUntrusted(action.Name)
 
 	// --- Fruitless result detector: consecutive minimal-result calls ---
-	if loopAct, execResult, err := e.checkFruitlessResult(ctx, action, callIdx, observation, result.IsError, state, cw); loopAct != actionNone || execResult != nil {
+	if loopAct, execResult, err := e.checkFruitlessResult(ctx, action, callIdx, observation, result, state, cw); loopAct != actionNone || execResult != nil {
 		return execResult, loopAct, err
 	}
 	// --- End fruitless result detector ---
@@ -1304,8 +1304,9 @@ func (e *Executor) processSingleToolCall(
 
 	// Emit tool result, carrying the result's typed error class (invalid_call
 	// for a schema/parse/lookup rejection, execution for a tool that ran and
-	// failed, "" for an unclassified error or a success).
-	emitToolResultWithKind(e.emitter, state.stepNum, callIdx, len(observation), observation, result.IsError, result.ErrorKind)
+	// failed, "" for an unclassified error or a success) plus the result's
+	// image blocks when it returned any (screenshots, rendered previews).
+	emitToolResultFull(e.emitter, state.stepNum, callIdx, len(observation), observation, result.IsError, result.ErrorKind, result.Images)
 
 	// Pre-compaction nudge: warn LLM when context pressure enters danger zone.
 	// NOTE: The nudge is appended AFTER ToolResult emission intentionally — it is
@@ -1365,6 +1366,7 @@ func (e *Executor) processSingleToolCall(
 		IsError:          result.IsError,
 		ErrorKind:        result.ErrorKind,
 		CacheHash:        cacheHash,
+		Images:           result.Images,
 		TokensUsed:       resp.Usage.InputTokens + resp.Usage.OutputTokens,
 		ResponseGroup:    responseGroup,
 	}
@@ -2146,7 +2148,7 @@ func (e *Executor) processBatchTool(
 		e.repeat.lastIsError = result.IsError
 
 		// Fruitless result detector.
-		if loopAct, execResult, err := e.checkFruitlessResult(ctx, subCall, effectiveIdx, observation, result.IsError, state, cw); loopAct != actionNone || execResult != nil {
+		if loopAct, execResult, err := e.checkFruitlessResult(ctx, subCall, effectiveIdx, observation, result, state, cw); loopAct != actionNone || execResult != nil {
 			return execResult, loopAct, err
 		}
 
@@ -2193,8 +2195,9 @@ func (e *Executor) processBatchTool(
 		// Before emission so frontend + LLM context both see it.
 		observation = e.runVerifyOnEditHook(ctx, subCall.Name, result.IsError, subIdx == len(batchInput.Calls)-1 && callIdx == len(toolCalls)-1, state, observation)
 
-		// Emit tool result, carrying the result's typed error class.
-		emitToolResultWithKind(e.emitter, state.stepNum, effectiveIdx, len(observation), observation, result.IsError, result.ErrorKind)
+		// Emit tool result, carrying the result's typed error class plus the
+		// image blocks when it returned any.
+		emitToolResultFull(e.emitter, state.stepNum, effectiveIdx, len(observation), observation, result.IsError, result.ErrorKind, result.Images)
 
 		// Pre-compaction nudge for last sub-call (only for LLM context, after emission).
 		if subIdx == len(batchInput.Calls)-1 && callIdx == len(toolCalls)-1 && e.preWarningPercent > 0 && !state.preCompactionNudgeEmitted {
@@ -2244,6 +2247,7 @@ func (e *Executor) processBatchTool(
 			IsError:          result.IsError,
 			ErrorKind:        result.ErrorKind,
 			CacheHash:        batchCacheHash,
+			Images:           result.Images,
 			TokensUsed:       resp.Usage.InputTokens + resp.Usage.OutputTokens,
 			ResponseGroup:    responseGroup,
 		}
@@ -2669,6 +2673,21 @@ func (e *Executor) checkValidationErrors(
 	return observation, actionNone, nil, nil
 }
 
+// loopObservationLen sizes a tool result the way the loop detectors must
+// see it: the textual observation the step carries plus every image block's
+// payload — the result's full model-context footprint. An image-channel
+// result (MCP conversion moves the payload out of Content into Images) is
+// substantial content the model actually sees, not an empty answer:
+// sizing on len(observation) alone false-positives the fruitless and
+// same-tool circuit breakers on a legitimate screenshot-style tool burst.
+func loopObservationLen(observation string, result tools.ToolResult) int {
+	n := len(observation)
+	for _, img := range result.Images {
+		n += len(img.ImageB64)
+	}
+	return n
+}
+
 // checkFruitlessResult detects consecutive tool calls that return empty or
 // minimal (non-error) results, then applies the fruitless circuit breaker.
 func (e *Executor) checkFruitlessResult(
@@ -2676,10 +2695,11 @@ func (e *Executor) checkFruitlessResult(
 	action llm.ToolCall,
 	callIdx int,
 	observation string,
-	isError bool,
+	result tools.ToolResult,
 	state *runState,
 	cw ContextManager,
 ) (loopAction, *ExecutorResult, error) {
+	isError := result.IsError
 	fruitlessMaxLen := e.circuitBreaker.FruitlessMaxResultLen
 	if fruitlessMaxLen == 0 {
 		fruitlessMaxLen = 32 // default
@@ -2690,7 +2710,10 @@ func (e *Executor) checkFruitlessResult(
 		e.consecutiveFruitlessCount = 0
 		return actionNone, nil, nil
 	}
-	isFruitless := !isError && len(observation) <= fruitlessMaxLen
+	// The judgment measures the result's FULL footprint (text + image
+	// channel): an image-only result is substantial content the model
+	// actually sees, not an empty answer — see loopObservationLen.
+	isFruitless := !isError && loopObservationLen(observation, result) <= fruitlessMaxLen
 	if isFruitless {
 		e.consecutiveFruitlessCount++
 	} else if !isError {
@@ -2701,7 +2724,11 @@ func (e *Executor) checkFruitlessResult(
 	// Check fruitless thresholds (skip if threshold is 0 = disabled)
 	if e.circuitBreaker.FruitlessAbortThreshold > 0 && e.consecutiveFruitlessCount >= e.circuitBreaker.FruitlessAbortThreshold {
 		e.emitter.ExecutorDiagnostic(state.stepNum, "fruitless_abort", map[string]any{"consecutive": e.consecutiveFruitlessCount})
-		emitToolResultWithKind(e.emitter, state.stepNum, callIdx, len(observation), observation, isError, synthesizedErrorKind(isError, tools.ToolErrorExecution))
+		// The re-emitted observation is the tool's OWN result (the abort does
+		// not synthesise a new payload), so it routes through the richest
+		// seam carrying that result's own images and class — same contract as
+		// the primary emission and the same-tool breaker below.
+		emitToolResultFull(e.emitter, state.stepNum, callIdx, len(observation), observation, isError, synthesizedErrorKind(isError, tools.ToolErrorExecution), result.Images)
 		abortReason := fmt.Sprintf("%d consecutive tool calls returned empty or minimal results", e.consecutiveFruitlessCount)
 		slResp, slErr := e.hitl.OnStepLimit(ctx, state.stepNum, state.effectiveMaxSteps, abortReason)
 		if slErr == nil {
@@ -2748,7 +2775,9 @@ func (e *Executor) checkFruitlessResult(
 	if e.circuitBreaker.FruitlessNudgeThreshold > 0 && e.consecutiveFruitlessCount >= e.circuitBreaker.FruitlessNudgeThreshold && !e.fruitlessNudgeAttempted {
 		e.fruitlessNudgeAttempted = true
 		e.emitter.ExecutorDiagnostic(state.stepNum, "fruitless_nudge", map[string]any{"consecutive": e.consecutiveFruitlessCount})
-		emitToolResultWithKind(e.emitter, state.stepNum, callIdx, len(observation), observation, false, "")
+		// Re-emission of the tool's OWN result — carry its images through the
+		// richest seam (see the fruitless abort site).
+		emitToolResultFull(e.emitter, state.stepNum, callIdx, len(observation), observation, false, "", result.Images)
 		nudgeStep := Step{
 			UserNudge: fmt.Sprintf(executorFruitlessNudge, e.consecutiveFruitlessCount),
 		}
@@ -2786,7 +2815,10 @@ func (e *Executor) checkSameToolRepetition(
 		e.sameToolLastResultIsError = false
 		return actionNone, nil, nil
 	}
-	resultLen := len(result.Content)
+	// Same footprint contract as the fruitless detector: the similarity
+	// judgment covers the image channel too, so varied screenshots do not
+	// read as "same-size results" merely because their captions match.
+	resultLen := loopObservationLen(observation, result)
 	sizeDelta := e.circuitBreaker.SameToolResultSizeDelta
 	if sizeDelta == 0 {
 		sizeDelta = 64 // default
@@ -2830,7 +2862,10 @@ func (e *Executor) checkSameToolRepetition(
 		// argument-contract errors (the remedy is still fix-the-arguments), a
 		// legacy zero-kind error stays "" (the host renders execution), a
 		// non-error result carries no class.
-		emitToolResultWithKind(e.emitter, state.stepNum, callIdx, len(observation), observation, result.IsError, result.ErrorKind)
+		// The re-emitted observation is the tool's OWN result (the abort does
+		// not synthesise a new payload), so it routes through the richest
+		// seam carrying that result's own images and class.
+		emitToolResultFull(e.emitter, state.stepNum, callIdx, len(observation), observation, result.IsError, result.ErrorKind, result.Images)
 		abortReason := fmt.Sprintf("Tool '%s' called %d times in a row with different arguments but similar results", action.Name, e.sameToolConsecutiveCount)
 		slResp, slErr := e.hitl.OnStepLimit(ctx, state.stepNum, state.effectiveMaxSteps, abortReason)
 		if slErr == nil {
@@ -2877,7 +2912,9 @@ func (e *Executor) checkSameToolRepetition(
 	if e.circuitBreaker.SameToolRepeatNudgeThreshold > 0 && e.sameToolConsecutiveCount >= e.circuitBreaker.SameToolRepeatNudgeThreshold && !e.sameToolNudgeAttempted {
 		e.sameToolNudgeAttempted = true
 		e.emitter.ExecutorDiagnostic(state.stepNum, "same_tool_repeat_nudge", map[string]any{"tool": action.Name, "consecutive": e.sameToolConsecutiveCount})
-		emitToolResultWithKind(e.emitter, state.stepNum, callIdx, len(observation), observation, false, "")
+		// Re-emission of the tool's OWN result — carry its images through the
+		// richest seam (see the same-tool abort site).
+		emitToolResultFull(e.emitter, state.stepNum, callIdx, len(observation), observation, false, "", result.Images)
 		nudgeStep := Step{
 			UserNudge: fmt.Sprintf(executorSameToolRepeatNudge, action.Name, e.sameToolConsecutiveCount),
 		}

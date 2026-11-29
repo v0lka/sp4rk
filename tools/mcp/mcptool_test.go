@@ -109,44 +109,84 @@ func TestTool_Execute_NilInput(t *testing.T) {
 
 func TestExtractTextFromContent_TextContent(t *testing.T) {
 	content := mcp.NewTextContent("hello world")
-	result := extractTextFromContent(content)
-	if result != "hello world" {
-		t.Errorf("expected 'hello world', got %q", result)
+	text, block := extractTextFromContent(content)
+	if text != "hello world" {
+		t.Errorf("expected 'hello world', got %q", text)
+	}
+	if block != nil {
+		t.Errorf("text content must not produce an image block, got %+v", block)
 	}
 }
 
 func TestExtractTextFromContent_EmptyText(t *testing.T) {
 	content := mcp.NewTextContent("")
 	// Empty text from GetTextFromContent, then AsTextContent also empty, then falls through to JSON marshal
-	result := extractTextFromContent(content)
+	text, block := extractTextFromContent(content)
 	// Result is empty for empty text content — function handles this gracefully without panicking.
-	if result != "" {
-		t.Errorf("expected empty result for empty text content, got %q", result)
+	if text != "" {
+		t.Errorf("expected empty result for empty text content, got %q", text)
+	}
+	if block != nil {
+		t.Errorf("empty text content must not produce an image block, got %+v", block)
 	}
 }
 
 func TestExtractTextFromContent_ImageContent(t *testing.T) {
-	content := mcp.NewImageContent("base64data", "image/png")
-	result := extractTextFromContent(content)
-	// Image content should fall through to JSON marshal
-	if result == "" {
-		t.Error("expected non-empty result for image content JSON fallback")
+	content := mcp.NewImageContent(mustTestImageB64(t, 8, 6), "image/png")
+	text, block := extractTextFromContent(content)
+	// Image content maps into the image channel, never into the text.
+	if text != "" {
+		t.Errorf("expected empty text for image content, got %q", text)
 	}
-	// Should contain the image data in JSON format
-	if !strings.Contains(result, "base64data") {
-		t.Errorf("expected result to contain image data, got: %s", result)
+	if block == nil {
+		t.Fatal("expected an image block for image content")
 	}
+	if block.Type != "image" {
+		t.Errorf("expected block type 'image', got %q", block.Type)
+	}
+	// The payload is normalized through the shared pipeline: a real
+	// decodable JPEG carrying the source dimensions.
+	if w, h := decodeNormalizedJPEG(t, block.ImageB64); w != 8 || h != 6 {
+		t.Errorf("normalized block = %dx%d, want the source 8x6", w, h)
+	}
+	if block.MediaType != "image/jpeg" {
+		t.Errorf("expected normalized block MediaType 'image/jpeg', got %q", block.MediaType)
+	}
+}
+
+func TestExtractTextFromContent_ImageContent_Invalid(t *testing.T) {
+	t.Run("empty-data", func(t *testing.T) {
+		text, block := extractTextFromContent(mcp.NewImageContent("", "image/png"))
+		if block != nil {
+			t.Errorf("an image without data must not produce a block, got %+v", block)
+		}
+		if !strings.Contains(text, "empty image data") {
+			t.Errorf("expected a drop notice, got %q", text)
+		}
+	})
+	t.Run("empty-mime", func(t *testing.T) {
+		text, block := extractTextFromContent(mcp.NewImageContent("base64data", ""))
+		if block != nil {
+			t.Errorf("an image without a MIME type must not produce a block, got %+v", block)
+		}
+		if !strings.Contains(text, "missing MIME type") {
+			t.Errorf("expected a drop notice, got %q", text)
+		}
+	})
 }
 
 func TestExtractTextFromContent_AudioContent(t *testing.T) {
 	content := mcp.NewAudioContent("audiodata", "audio/mp3")
-	result := extractTextFromContent(content)
-	// Audio content should fall through to JSON marshal
-	if result == "" {
+	text, block := extractTextFromContent(content)
+	// Audio content keeps the legacy behavior: JSON dump in the text channel.
+	if text == "" {
 		t.Error("expected non-empty result for audio content JSON fallback")
 	}
-	if !strings.Contains(result, "audiodata") {
-		t.Errorf("expected result to contain audio data, got: %s", result)
+	if !strings.Contains(text, "audiodata") {
+		t.Errorf("expected result to contain audio data, got: %s", text)
+	}
+	if block != nil {
+		t.Errorf("audio content must not produce an image block, got %+v", block)
 	}
 }
 
@@ -205,30 +245,51 @@ func TestConvertMCPResult_StructuredContent_IgnoredWhenTextPresent(t *testing.T)
 func TestConvertMCPResult_ImageContent(t *testing.T) {
 	result := convertMCPResult(&mcp.CallToolResult{
 		Content: []mcp.Content{
-			mcp.NewImageContent("imgdata", "image/png"),
+			mcp.NewImageContent(mustTestImageB64(t, 8, 6), "image/png"),
 		},
 		IsError: false,
 	})
-	// Image content should be JSON-marshaled via extractTextFromContent
-	if result.Content == "" {
-		t.Error("expected non-empty content for image result")
+	// Image-only result: the payload rides the image channel as blocks, the
+	// text channel stays empty (no JSON dump).
+	if result.Content != "" {
+		t.Errorf("expected empty text for an image-only result, got %q", result.Content)
+	}
+	if len(result.Images) != 1 {
+		t.Fatalf("expected 1 image block, got %d", len(result.Images))
+	}
+	if w, h := decodeNormalizedJPEG(t, result.Images[0].ImageB64); w != 8 || h != 6 {
+		t.Errorf("normalized block = %dx%d, want the source 8x6", w, h)
+	}
+	if result.Images[0].Type != "image" || result.Images[0].MediaType != "image/jpeg" {
+		t.Errorf("unexpected image block: %+v", result.Images[0])
 	}
 }
 
 func TestConvertMCPResult_MixedContent(t *testing.T) {
+	img := mustTestImageB64(t, 8, 6)
 	result := convertMCPResult(&mcp.CallToolResult{
 		Content: []mcp.Content{
 			mcp.NewTextContent("first line"),
 			mcp.NewTextContent("second line"),
-			mcp.NewImageContent("imgdata", "image/png"),
+			mcp.NewImageContent(img, "image/png"),
 		},
 		IsError: false,
 	})
+	// Mixed result: text in Content, blocks in Images, no base64 leak into text.
 	if !strings.Contains(result.Content, "first line") {
 		t.Errorf("expected content to contain 'first line', got: %s", result.Content)
 	}
 	if !strings.Contains(result.Content, "second line") {
 		t.Errorf("expected content to contain 'second line', got: %s", result.Content)
+	}
+	if strings.Contains(result.Content, img) {
+		t.Errorf("base64 payload must not leak into the text channel, got: %s", result.Content)
+	}
+	if len(result.Images) != 1 {
+		t.Fatalf("expected 1 image block, got %+v", result.Images)
+	}
+	if w, h := decodeNormalizedJPEG(t, result.Images[0].ImageB64); w != 8 || h != 6 {
+		t.Errorf("normalized block = %dx%d, want the source 8x6", w, h)
 	}
 }
 

@@ -565,9 +565,7 @@ func (p *OpenAIProvider) buildChatParams(req ChatRequest, mapping *toolNameMappi
 	if systemPrompt != "" {
 		messages = append(messages, oai.SystemMessage(systemPrompt))
 	}
-	for _, msg := range filtered {
-		messages = append(messages, p.convertRequestMessage(msg, mapping))
-	}
+	messages = append(messages, p.convertRequestMessages(filtered, mapping, req.VisionDowngrade)...)
 
 	params := oai.ChatCompletionNewParams{
 		Model:    req.Model,
@@ -967,18 +965,126 @@ func (p *OpenAIProvider) convertSchemaToMap(schema []byte) map[string]any {
 	return params
 }
 
+// convertRequestMessages converts our Messages to OpenAI's message format,
+// preserving order and appending the tool-image degradation turns: the Chat
+// Completions tool role carries string content only, so every image a tool
+// result brings is re-emitted in a SYNTHETIC USER TURN placed strictly AFTER
+// the tool message ("[image from <tool> call N]" + the image part). Synthetic
+// turns are buffered across each RUN of consecutive tool messages and flushed
+// once the run ends — an assistant turn with parallel tool calls must be
+// answered by its tool messages CONSECUTIVELY before the next non-tool
+// message, so per-tool interleaving would risk HTTP 400. With no images (and
+// no vision downgrade) the output is exactly one message per input — the
+// legacy shape, byte-identical.
+//
+// visionDowngrade (ChatRequest.VisionDowngrade) strips images at the source
+// instead: each image becomes an "[image omitted: model lacks vision]" line
+// inside its own message and NO synthetic turn is created.
+//
+// mapping re-spells assistant-history tool-call names with the same wire
+// mapping the tool definitions use (see buildChatParams): a name the catalog
+// mapped is sent under its wire spelling, and any other name is sanitized
+// in place so stale history can never carry an endpoint-illegal name. The
+// same mapping names the degradation labels via a call-ID → name index.
+func (p *OpenAIProvider) convertRequestMessages(msgs []Message, mapping *toolNameMapping, visionDowngrade bool) []oai.ChatCompletionMessageParamUnion {
+	callIDToName := buildToolCallIDIndex(msgs)
+	out := make([]oai.ChatCompletionMessageParamUnion, 0, len(msgs)+1)
+	// pendingImageTurns buffers the synthetic user turns of the current run of
+	// consecutive tool messages; flushed when the run ends.
+	var pendingImageTurns []oai.ChatCompletionMessageParamUnion
+	flushPending := func() {
+		out = append(out, pendingImageTurns...)
+		pendingImageTurns = nil
+	}
+	for _, msg := range msgs {
+		converted := p.convertRequestMessage(msg, mapping, visionDowngrade)
+		if msg.Role != "tool" {
+			flushPending()
+			out = append(out, converted)
+			continue
+		}
+		out = append(out, converted)
+		if visionDowngrade {
+			continue
+		}
+		images := imageBlocks(msg)
+		if len(images) == 0 {
+			continue
+		}
+		name := msg.ToolCallID
+		if n, ok := callIDToName[msg.ToolCallID]; ok {
+			// The label carries the WIRE spelling — what the model saw in its
+			// own function_call — so it can correlate the picture with the
+			// call: the index resolves the registered name from the assistant
+			// turn, and the mapping re-spells it exactly like the tool
+			// definitions and the assistant-history tool calls (the Google
+			// degradation path resolves it the same way).
+			name = mapping.wireFor(n)
+		}
+		pendingImageTurns = append(pendingImageTurns, oai.UserMessage(toolImageParts(name, images, msg.Untrusted, p.name, p.log())))
+	}
+	flushPending()
+	return out
+}
+
+// toolImageParts builds the multipart content of one synthetic tool-image user
+// turn: per image, an "[image from <tool> call N]" text part followed by the
+// image_url part. When untrusted is set (Message.Untrusted — the tool output
+// was wrapped in the untrusted-content boundary) each label re-establishes
+// that boundary right next to the image bytes, so the degraded turn does not
+// hand unfenced adversarial content through the trusted user channel.
+// Unknown block types are skipped with a debug log (consistent with the other
+// renderers).
+func toolImageParts(toolName string, images []ContentBlock, untrusted bool, providerName string, logger *slog.Logger) []oai.ChatCompletionContentPartUnionParam {
+	parts := make([]oai.ChatCompletionContentPartUnionParam, 0, len(images)*2)
+	for i, img := range images {
+		parts = append(parts, oai.ChatCompletionContentPartUnionParam{
+			OfText: &oai.ChatCompletionContentPartTextParam{
+				Text: ToolImageLabelText(toolName, i+1, untrusted),
+			},
+		})
+		if img.Type != "image" {
+			// Defensive: imageBlocks only yields image blocks, but a future
+			// block type must not silently become a broken image_url part.
+			logger.Debug("openai: skipping non-image block in tool image turn",
+				"block_type", img.Type, "provider", providerName)
+			continue
+		}
+		parts = append(parts, oai.ChatCompletionContentPartUnionParam{
+			OfImageURL: &oai.ChatCompletionContentPartImageParam{
+				ImageURL: oai.ChatCompletionContentPartImageImageURLParam{
+					URL: "data:" + img.MediaType + ";base64," + img.ImageB64,
+				},
+			},
+		})
+	}
+	return parts
+}
+
 // convertRequestMessage converts our Message to OpenAI's message format.
 //
 // mapping re-spells assistant-history tool-call names with the same wire
 // mapping the tool definitions use (see buildChatParams): a name the catalog
 // mapped is sent under its wire spelling, and any other name is sanitized
 // in place so stale history can never carry an endpoint-illegal name.
-func (p *OpenAIProvider) convertRequestMessage(msg Message, mapping *toolNameMapping) oai.ChatCompletionMessageParamUnion {
+//
+// visionDowngrade renders image blocks in user messages as the "[image
+// omitted: model lacks vision]" text placeholder and acknowledges a tool
+// result's images as placeholder lines inside its content (convertRequestMessages
+// owns the synthetic-turn degradation for vision-capable models).
+func (p *OpenAIProvider) convertRequestMessage(msg Message, mapping *toolNameMapping, visionDowngrade bool) oai.ChatCompletionMessageParamUnion {
 	// Safety net: OpenAI API requires non-empty content for tool-role messages.
 	// The context layer should already guarantee this, but we keep this as a defensive measure.
 	content := msg.Content
 	if msg.Role == "tool" && content == "" {
 		content = "(no output)"
+	}
+	// Tool-role messages carry string content only: under a vision downgrade
+	// each image is acknowledged as a placeholder line inside the result
+	// (otherwise the images degrade into the synthetic user turn
+	// convertRequestMessages appends after the tool run).
+	if msg.Role == "tool" && visionDowngrade {
+		content = appendOmittedPlaceholders(content, len(imageBlocks(msg)))
 	}
 
 	switch msg.Role {
@@ -1002,6 +1108,14 @@ func (p *OpenAIProvider) convertRequestMessage(msg Message, mapping *toolNameMap
 						},
 					})
 				case "image":
+					if visionDowngrade {
+						parts = append(parts, oai.ChatCompletionContentPartUnionParam{
+							OfText: &oai.ChatCompletionContentPartTextParam{
+								Text: VisionOmittedPlaceholder,
+							},
+						})
+						continue
+					}
 					parts = append(parts, oai.ChatCompletionContentPartUnionParam{
 						OfImageURL: &oai.ChatCompletionContentPartImageParam{
 							ImageURL: oai.ChatCompletionContentPartImageImageURLParam{

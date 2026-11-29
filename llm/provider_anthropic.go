@@ -419,7 +419,7 @@ func (p *AnthropicProvider) buildRequest(req ChatRequest, mapping *toolNameMappi
 		if msg.Content == "" && len(msg.ContentBlocks) == 0 && len(msg.ToolCalls) == 0 && msg.ToolCallID == "" {
 			continue
 		}
-		anthropicMsg, err := p.convertMessage(msg, mapping)
+		anthropicMsg, err := p.convertMessage(msg, mapping, req.VisionDowngrade)
 		if err != nil {
 			return nil, err
 		}
@@ -631,7 +631,12 @@ func assistantHistoryMissingLeadingThinking(msgs []Message) bool {
 // mapping re-spells assistant-history tool_use names with the same wire
 // mapping the tool definitions use; the call IDs are already sanitized
 // independently (sanitizeAnthropicToolID).
-func (p *AnthropicProvider) convertMessage(msg Message, mapping *toolNameMapping) (anthropic.Message, error) {
+//
+// visionDowngrade is the request-level verdict that the resolved model cannot
+// consume image input (ChatRequest.VisionDowngrade): every image block renders
+// as the "[image omitted: model lacks vision]" text placeholder instead of an
+// image block — including inside tool_result content.
+func (p *AnthropicProvider) convertMessage(msg Message, mapping *toolNameMapping, visionDowngrade bool) (anthropic.Message, error) {
 	switch msg.Role {
 	case "user":
 		// When ContentBlocks are present, render them as structured content
@@ -647,6 +652,10 @@ func (p *AnthropicProvider) convertMessage(msg Message, mapping *toolNameMapping
 				case "text":
 					content = append(content, anthropic.NewTextMessageContent(block.Text))
 				case "image":
+					if visionDowngrade {
+						content = append(content, anthropic.NewTextMessageContent(VisionOmittedPlaceholder))
+						continue
+					}
 					content = append(content, anthropic.NewImageMessageContent(anthropic.MessageContentSource{
 						Type:      anthropic.MessagesContentSourceTypeBase64,
 						MediaType: block.MediaType,
@@ -730,11 +739,47 @@ func (p *AnthropicProvider) convertMessage(msg Message, mapping *toolNameMapping
 		}, nil
 
 	case "tool":
+		// Tool results may carry images (ToolResult.Images → Message.
+		// ContentBlocks, see ADR-015). The Messages API renders them NATIVELY
+		// inside the tool_result content array: [text(result), image...]. The
+		// no-image path calls NewToolResultMessageContent unchanged so the
+		// rendered block — and the prompt prefix it belongs to — stays
+		// byte-identical to the pre-images wire shape (Anthropic cache
+		// breakpoints prefix-match byte-for-byte; a gratuitous reshape would
+		// evict every cached tool result).
+		images := imageBlocks(msg)
+		if visionDowngrade {
+			// The model cannot consume images: acknowledge each one as text
+			// inside the result instead of encoding it.
+			content := appendOmittedPlaceholders(msg.Content, len(images))
+			return anthropic.Message{
+				Role: anthropic.RoleUser,
+				Content: []anthropic.MessageContent{
+					anthropic.NewToolResultMessageContent(sanitizeAnthropicToolID(msg.ToolCallID), content, false),
+				},
+			}, nil
+		}
+		if len(images) == 0 {
+			return anthropic.Message{
+				Role: anthropic.RoleUser,
+				Content: []anthropic.MessageContent{
+					anthropic.NewToolResultMessageContent(sanitizeAnthropicToolID(msg.ToolCallID), msg.Content, false),
+				},
+			}, nil
+		}
+		toolResult := anthropic.NewToolResultMessageContent(sanitizeAnthropicToolID(msg.ToolCallID), msg.Content, false)
+		for _, img := range images {
+			toolResult.Content = append(toolResult.Content,
+				anthropic.NewImageMessageContent(anthropic.MessageContentSource{
+					Type:      anthropic.MessagesContentSourceTypeBase64,
+					MediaType: img.MediaType,
+					Data:      img.ImageB64,
+				}),
+			)
+		}
 		return anthropic.Message{
-			Role: anthropic.RoleUser,
-			Content: []anthropic.MessageContent{
-				anthropic.NewToolResultMessageContent(sanitizeAnthropicToolID(msg.ToolCallID), msg.Content, false),
-			},
+			Role:    anthropic.RoleUser,
+			Content: []anthropic.MessageContent{toolResult},
 		}, nil
 
 	default:

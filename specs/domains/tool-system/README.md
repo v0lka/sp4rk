@@ -6,12 +6,12 @@ Provides the tool abstraction for the agent: a single `Tool` interface, a thread
 
 ## Key Files
 
-- `github.com/v0lka/sp4rk/tools` — `Tool` interface, `BaseTool`, `ToolResult`, `ToolPolicy`, `ToolJudger` (`JudgeOutcome` + `JudgeSeverity` + `JudgeReasonCode`), `ToolJudge` (`StrictJudgeRequest`, `Judge`/`JudgeStrict`), `ToolDescriptor` (carries `Group`), `ToolRegistry`, `StripParamsFromSchema`
+- `github.com/v0lka/sp4rk/tools` — `Tool` interface, `BaseTool`, `ToolResult` (including the image channel `ToolResult.Images`, [ADR-015](../../decisions/015-tool-result-image-channel.md)), `ToolPolicy`, `ToolJudger` (`JudgeOutcome` + `JudgeSeverity` + `JudgeReasonCode`), `ToolJudge` (`StrictJudgeRequest`, `Judge`/`JudgeStrict`), `ToolDescriptor` (carries `Group`), `ToolRegistry`, `StripParamsFromSchema`
 - `github.com/v0lka/sp4rk/tools/group.go` — `ToolGroup` and the 8 declared groups (`execute`, `local_read`, `local_write`, `remote_read`, `remote_write`, `system`, `local_mcp`, `remote_mcp`), `AllToolGroups()`, `IsValidToolGroup()`, `MCPToolGroup(transport)`
 - `github.com/v0lka/sp4rk/tools` (registry) — `Register`/`RegisterWithSource`/`RegisterWithSourceCategory`, `Execute` (pre-dispatch input validation + fail-closed policy enforcement), `List`/`ListFiltered`, MCP shadowing protection
 - `github.com/v0lka/sp4rk/tools/inputvalidate.go` — `ValidateToolInput(tool, schema, input)` (always the strict built-in closed-set default), `ValidateToolInputForCategory(tool, schema, input, category)` (the same category-dependent default the registry applies — closed set for `SourceCategoryCore`, open set for `SourceCategoryMCP`), and `InputValidationError`: the recursive structural tool-input validator `Execute` enforces before any policy (see [Input Validation](#input-validation) below); `SetInputValidationEnabled` on the registry is the opt-out handle
 - `github.com/v0lka/sp4rk/tools` (context helpers) — `WithWorkspacePath`, `WithTempDir`, `WithAllowedRoots`, `SessionRoots`, `WithTaskContext`, `WithIgnoreChecker`, `WithCoherence`. `SessionRoots` returns the deduplicated union of workspace + temp + additional allowed roots consulted by every path-containment check; a nil ignore checker or coherence checker means no filtering / no coherence checking (the nil-safe defaults).
-- `github.com/v0lka/sp4rk/tools/builtins` — built-in tool catalog
+- `github.com/v0lka/sp4rk/tools/builtins` — built-in tool catalog; `imageutil.go` holds the shared image detection/normalization used by `web_fetch`'s image mode (magic-byte sniffing, header-dimension decode ceiling, decode → white-composited RGB JPEG, long side ≤1568px at quality 90)
 - `github.com/v0lka/sp4rk/tools/mcp` — MCP gateway (dynamic tool discovery/proxying)
 - `github.com/v0lka/sp4rk/security` — untrusted-content wrapping for tool output
 
@@ -42,6 +42,13 @@ type ToolResult struct {
     // arguments were fine and the work failed). "" = unspecified (ErrorResult
     // keeps it).
     ErrorKind ToolErrorKind
+    // Images carries optional visual content blocks (screenshots, rendered
+    // previews) returned alongside the text. The executor threads them onto
+    // Step.Images; memory renders them on the tool message while the step is
+    // live, evicts them to an "[image evicted — re-call <tool>]" note on
+    // mutation/pruning, and compaction flattens them to "[image attached]".
+    // Empty = byte-identical legacy behavior (ADR-015).
+    Images []llm.ContentBlock
 }
 
 type ToolPolicy int

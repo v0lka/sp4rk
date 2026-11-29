@@ -318,7 +318,7 @@ func TestUnknownBlockType_DebugLog(t *testing.T) {
 	t.Run("anthropic convertMessage", func(t *testing.T) {
 		buf.Reset()
 		p, _ := NewAnthropicProvider(AnthropicProviderConfig{APIKey: "k"})
-		if _, err := p.convertMessage(unknownMsg, nil); err != nil {
+		if _, err := p.convertMessage(unknownMsg, nil, false); err != nil {
 			t.Fatalf("convertMessage unexpected error: %v", err)
 		}
 		if !strings.Contains(buf.String(), "skipping unknown content block type") {
@@ -332,7 +332,7 @@ func TestUnknownBlockType_DebugLog(t *testing.T) {
 	t.Run("openai convertRequestMessage", func(t *testing.T) {
 		buf.Reset()
 		p, _ := NewOpenAIProvider(OpenAIProviderConfig{Name: "openai", APIKey: "k"})
-		_ = p.convertRequestMessage(unknownMsg, nil)
+		_ = p.convertRequestMessage(unknownMsg, nil, false)
 		if !strings.Contains(buf.String(), "skipping unknown content block type") {
 			t.Errorf("expected debug log for unknown block type, got: %s", buf.String())
 		}
@@ -340,7 +340,7 @@ func TestUnknownBlockType_DebugLog(t *testing.T) {
 
 	t.Run("openai responses convertToResponsesInput", func(t *testing.T) {
 		buf.Reset()
-		_ = convertToResponsesInput([]Message{unknownMsg}, nil, nil)
+		_ = convertToResponsesInput([]Message{unknownMsg}, nil, nil, false)
 		if !strings.Contains(buf.String(), "skipping unknown content block type") {
 			t.Errorf("expected debug log for unknown block type, got: %s", buf.String())
 		}

@@ -141,7 +141,7 @@ func TestCheckFruitlessResult_ThresholdZero_Disabled(t *testing.T) {
 	act, result, err := exec.checkFruitlessResult(
 		context.Background(),
 		llm.ToolCall{Name: "search"},
-		0, "", false,
+		0, "", tools.ToolResult{},
 		&runState{effectiveMaxSteps: 10},
 		newMockContextManager(),
 	)
@@ -174,7 +174,7 @@ func TestCheckFruitlessResult_ErrorDoesNotCount(t *testing.T) {
 		_, _, _ = exec.checkFruitlessResult(
 			context.Background(),
 			llm.ToolCall{Name: "search"},
-			0, "error", true,
+			0, "error", tools.ToolResult{IsError: true},
 			&runState{effectiveMaxSteps: 10},
 			newMockContextManager(),
 		)
@@ -201,7 +201,7 @@ func TestCheckFruitlessResult_LargeResultResets(t *testing.T) {
 	_, _, _ = exec.checkFruitlessResult(
 		context.Background(),
 		llm.ToolCall{Name: "search"},
-		0, "small", false,
+		0, "small", tools.ToolResult{},
 		&runState{effectiveMaxSteps: 10},
 		newMockContextManager(),
 	)
@@ -211,7 +211,7 @@ func TestCheckFruitlessResult_LargeResultResets(t *testing.T) {
 	_, _, _ = exec.checkFruitlessResult(
 		context.Background(),
 		llm.ToolCall{Name: "search"},
-		0, strings.Repeat("x", 100), false,
+		0, strings.Repeat("x", 100), tools.ToolResult{},
 		&runState{effectiveMaxSteps: 10},
 		newMockContextManager(),
 	)
@@ -252,7 +252,7 @@ func TestCheckFruitlessResult_ExemptToolsNotCounted(t *testing.T) {
 				act, result, err := exec.checkFruitlessResult(
 					context.Background(),
 					llm.ToolCall{Name: toolName},
-					0, "ok", false,
+					0, "ok", tools.ToolResult{},
 					&runState{effectiveMaxSteps: 10},
 					newMockContextManager(),
 				)

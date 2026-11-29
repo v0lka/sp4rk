@@ -284,7 +284,7 @@ func buildResponsesParams(req ChatRequest, baseURL string, logger *slog.Logger, 
 	params := responses.ResponseNewParams{
 		Model: req.Model,
 		Input: responses.ResponseNewParamsInputUnion{
-			OfInputItemList: convertToResponsesInput(filteredMsgs, logger, mapping),
+			OfInputItemList: convertToResponsesInput(filteredMsgs, logger, mapping, req.VisionDowngrade),
 		},
 	}
 
@@ -362,10 +362,33 @@ func loggerOrDefault(l *slog.Logger) *slog.Logger {
 // toolname.go — every history name stays endpoint-legal, so stale or
 // hallucinated history entries cannot poison the request with an
 // HTTP-400-rejected pattern).
-func convertToResponsesInput(messages []Message, logger *slog.Logger, mapping *toolNameMapping) responses.ResponseInputParam {
+//
+// visionDowngrade is ChatRequest.VisionDowngrade: the resolved model cannot
+// consume image input, so every image block renders as the "[image omitted:
+// model lacks vision]" text placeholder and no image item reaches the wire.
+//
+// Tool-image degradation: a function_call_output item carries string output
+// only, so each image a tool result brings is re-emitted in a synthetic USER
+// message item ("[image from <tool> call N]" input_text + input_image) placed
+// strictly AFTER the function_call_output. Synthetic items are buffered
+// across each run of consecutive tool messages and flushed when the run ends,
+// so every function_call of an assistant turn keeps its output adjacent
+// (assistant → call → output → call → output → user images).
+func convertToResponsesInput(messages []Message, logger *slog.Logger, mapping *toolNameMapping, visionDowngrade bool) responses.ResponseInputParam {
 	logger = loggerOrDefault(logger)
+	callIDToName := buildToolCallIDIndex(messages)
 	items := make(responses.ResponseInputParam, 0, len(messages))
+	// pendingImageItems buffers the synthetic user-message items of the
+	// current run of consecutive tool messages.
+	var pendingImageItems []responses.ResponseInputItemUnionParam
+	flushPending := func() {
+		items = append(items, pendingImageItems...)
+		pendingImageItems = nil
+	}
 	for _, msg := range messages {
+		if msg.Role != "tool" {
+			flushPending()
+		}
 		switch msg.Role {
 		case "user":
 			// When ContentBlocks are present, render them as multipart content
@@ -382,6 +405,10 @@ func convertToResponsesInput(messages []Message, logger *slog.Logger, mapping *t
 					case "text":
 						contentList = append(contentList, responses.ResponseInputContentParamOfInputText(block.Text))
 					case "image":
+						if visionDowngrade {
+							contentList = append(contentList, responses.ResponseInputContentParamOfInputText(VisionOmittedPlaceholder))
+							continue
+						}
 						contentList = append(contentList, responses.ResponseInputContentUnionParam{
 							OfInputImage: &responses.ResponseInputImageParam{
 								Detail:   responses.ResponseInputImageDetailAuto,
@@ -469,14 +496,53 @@ func convertToResponsesInput(messages []Message, logger *slog.Logger, mapping *t
 			if output == "" {
 				output = "(no output)"
 			}
+			images := imageBlocks(msg)
+			if visionDowngrade {
+				output = appendOmittedPlaceholders(output, len(images))
+			}
 			items = append(items, responses.ResponseInputItemUnionParam{
 				OfFunctionCallOutput: &responses.ResponseInputItemFunctionCallOutputParam{
 					CallID: msg.ToolCallID,
 					Output: output,
 				},
 			})
+			if visionDowngrade || len(images) == 0 {
+				continue
+			}
+			// Degradation: the function_call_output carries the text only;
+			// the images ride a synthetic user message buffered until the
+			// tool-message run ends (see the function comment). The label
+			// carries the WIRE spelling — what the model saw in its own
+			// function_call — resolved through the same mapping as the tool
+			// definitions and the assistant-history names (the Google path
+			// resolves it the same way), and re-establishes the
+			// untrusted-content boundary when the tool output was wrapped.
+			name := msg.ToolCallID
+			if n, ok := callIDToName[msg.ToolCallID]; ok {
+				name = mapping.wireFor(n)
+			}
+			contentList := make(responses.ResponseInputMessageContentListParam, 0, len(images)*2)
+			for i, img := range images {
+				contentList = append(contentList,
+					responses.ResponseInputContentParamOfInputText(ToolImageLabelText(name, i+1, msg.Untrusted)),
+					responses.ResponseInputContentUnionParam{
+						OfInputImage: &responses.ResponseInputImageParam{
+							Detail:   responses.ResponseInputImageDetailAuto,
+							ImageURL: param.NewOpt("data:" + img.MediaType + ";base64," + img.ImageB64),
+						},
+					})
+			}
+			pendingImageItems = append(pendingImageItems, responses.ResponseInputItemUnionParam{
+				OfMessage: &responses.EasyInputMessageParam{
+					Role: responses.EasyInputMessageRoleUser,
+					Content: responses.EasyInputMessageContentUnionParam{
+						OfInputItemContentList: contentList,
+					},
+				},
+			})
 		}
 	}
+	flushPending()
 	return items
 }
 

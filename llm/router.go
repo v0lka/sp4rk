@@ -530,6 +530,16 @@ func (r *Router) prepareRequest(ctx context.Context, req *ChatRequest, bareModel
 		if req.ModelFamily == "" {
 			req.ModelFamily = meta.Family
 		}
+		// Vision downgrade verdict: the resolved capabilities are authoritative
+		// (Resolve fills non-nil fallback defaults even on a miss — optimistic
+		// Attachment:true for unknown models), so only a model explicitly
+		// declared without image input flips the flag. Providers render every
+		// image block as the "[image omitted: model lacks vision]" placeholder
+		// when it is set; with a nil registry nothing is stamped and providers
+		// keep the native rendering.
+		if meta.Capabilities != nil && !meta.Capabilities.Attachment {
+			req.VisionDowngrade = true
+		}
 	}
 
 	r.applyDefaultSampling(req, meta)

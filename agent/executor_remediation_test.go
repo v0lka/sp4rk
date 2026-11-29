@@ -269,15 +269,15 @@ func TestExecutor_FinishGuardNudgeThoughtGating(t *testing.T) {
 func TestExecutor_StopToolGuardNudgeThoughtEmpty(t *testing.T) {
 	mockLLM := &mockLLMCaller{
 		responses: []*llm.ChatResponse{
-			llmResponseWithToolCall("declaring", "declare_goal_status", json.RawMessage(`{"status":"not_met"}`)),
+			llmResponseWithToolCall("declaring", "declare_done", json.RawMessage(`{"status":"not_met"}`)),
 			llmResponseFinish("wrapped up", "done"),
 		},
 	}
 	mockTools := newMockToolExecutor()
-	mockTools.results["declare_goal_status"] = tools.ToolResult{Content: "Verdict recorded."}
+	mockTools.results["declare_done"] = tools.ToolResult{Content: "Verdict recorded."}
 
 	exec := newExecutorDefaultHITL(mockLLM, mockTools, &mockTokenCounter{}, 10, &recordingEvents{}, false, ToolResultBudget{}, defaultCircuitBreakerConfig)
-	exec.SetStopTools("declare_goal_status")
+	exec.SetStopTools("declare_done")
 	guardCalls := 0
 	exec.SetFinishGuard(func(context.Context) error {
 		guardCalls++
@@ -288,7 +288,7 @@ func TestExecutor_StopToolGuardNudgeThoughtEmpty(t *testing.T) {
 	})
 
 	result, err := exec.Run(context.Background(), []tools.ToolDescriptor{
-		{Name: "declare_goal_status", Description: "declare", Source: "core"},
+		{Name: "declare_done", Description: "declare", Source: "core"},
 	}, newMockContextManager())
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)

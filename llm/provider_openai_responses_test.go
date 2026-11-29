@@ -277,7 +277,7 @@ func TestConvertToResponsesInput(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			items := convertToResponsesInput(tt.messages, nil, nil)
+			items := convertToResponsesInput(tt.messages, nil, nil, false)
 			if len(items) != tt.wantCount {
 				t.Fatalf("got %d items, want %d", len(items), tt.wantCount)
 			}

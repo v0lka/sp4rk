@@ -298,7 +298,7 @@ func TestAnthropicProvider_ConvertMessage(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result, err := p.convertMessage(tt.msg, nil)
+			result, err := p.convertMessage(tt.msg, nil, false)
 			if tt.wantErr {
 				if err == nil {
 					t.Error("expected error")
@@ -326,7 +326,7 @@ func TestAnthropicProvider_ConvertMessage_AssistantWithToolCalls(t *testing.T) {
 		},
 	}
 
-	result, err := p.convertMessage(msg, nil)
+	result, err := p.convertMessage(msg, nil, false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -347,7 +347,7 @@ func TestAnthropicProvider_ConvertMessage_AssistantEmptyContent(t *testing.T) {
 		},
 	}
 
-	result, err := p.convertMessage(msg, nil)
+	result, err := p.convertMessage(msg, nil, false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

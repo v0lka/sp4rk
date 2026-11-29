@@ -75,6 +75,15 @@ func evictionReferenceText(hash string) string {
 	return fmt.Sprintf("[Result evicted to cache. Use tool_result_read(hash=%q, start_line=1, num_lines=N) to retrieve the full content.]", hash)
 }
 
+// imageEvictedText returns the placeholder appended to a tool message whose
+// image content blocks were dropped by history mutation or pruning. Unlike
+// text (recoverable from ToolResultCache via the cache hash), images are not
+// cached, so the only recovery path is calling the tool again — the
+// placeholder names it.
+func imageEvictedText(toolName string) string {
+	return "\n[image evicted — re-call " + toolName + "]"
+}
+
 // stepStatusEvictedText is the placeholder for evicted checklist results.
 const stepStatusEvictedText = "[checklist update — evicted]"
 
@@ -174,6 +183,11 @@ type noopCounter struct{}
 
 func (n *noopCounter) Count(string) int                { return 0 }
 func (n *noopCounter) CountMessages([]llm.Message) int { return 0 }
+
+// ImageTokenEstimate reports 0 so AddImageDelta adds nothing: the tracker
+// built on this counter keeps its "token accounting silently disabled"
+// contract instead of counting only images.
+func (n *noopCounter) ImageTokenEstimate() int { return 0 }
 
 // defaultSafetyMargin is the default percentage of context window reserved as safety margin.
 const defaultSafetyMargin = 5 // 5% of context window
@@ -507,6 +521,11 @@ func (cw *ContextWindow) AddStep(step sdkagent.Step) {
 	// Estimate tokens for this step and add to tracker delta
 	stepText := fmt.Sprintf("%s %s %s %s", step.Thought, step.Action.Name, string(step.Action.Input), step.Observation)
 	cw.tracker.AddDelta(stepText)
+	// Image content blocks ride the step as Message.ContentBlocks, which the
+	// text estimate above cannot see — charge the counter's per-image
+	// estimate so fill accounting reflects the wire cost (765 default /
+	// 85 Anthropic-family; see ContextTokenTracker.AddImageDelta).
+	cw.tracker.AddImageDelta(len(step.Images))
 }
 
 // SeedSteps sets the step history directly, bypassing AddStep's per-step
@@ -556,6 +575,9 @@ func (cw *ContextWindow) SeedSteps(steps []sdkagent.Step) {
 	for _, step := range steps {
 		stepText := fmt.Sprintf("%s %s %s %s", step.Thought, step.Action.Name, string(step.Action.Input), step.Observation)
 		cw.tracker.AddDelta(stepText)
+		// Mirror AddStep: image blocks ride the seeded history as
+		// Message.ContentBlocks and must join the batch estimate.
+		cw.tracker.AddImageDelta(len(step.Images))
 	}
 }
 
@@ -858,6 +880,16 @@ func (cw *ContextWindow) buildAssistantMsg(thought, reasoningContent string, rea
 // and injection defense applied. History mutation (eviction to cache reference,
 // step-status eviction, dedup) runs first, then pruning (fill-based placeholder),
 // then injection defense wrapping.
+//
+// Image content blocks (step.Images) ride the message as Message.ContentBlocks
+// while the step's LIVE observation is rendered; providers render the blocks
+// and NormalizeContentBlocks prepends the observation text as a text block.
+// When history mutation or pruning replaced the content, the images are
+// dropped and an "[image evicted — re-call <tool>]" note is appended instead:
+// images are not stored in the textual ToolResultCache, so the cache
+// reference covers only the text and a re-call is the only image recovery
+// path. A step with empty Images renders exactly as before (byte-identical
+// legacy behavior).
 func (cw *ContextWindow) buildToolMsg(step sdkagent.Step, idx int, protectedIndices map[int]struct{}) llm.Message {
 	observation := strings.TrimRight(step.Observation, strutil.InvisibleTrimSet)
 	if observation == "" {
@@ -880,20 +912,41 @@ func (cw *ContextWindow) buildToolMsg(step sdkagent.Step, idx int, protectedIndi
 	// retrieve evicted content via tool_result_read). Overwriting them with
 	// the generic pruning placeholder would destroy the hash and break the
 	// information-preservation guarantee of history mutation.
+	pruned := false
 	if _, protected := protectedIndices[idx]; !protected && cw.pruning.KeepLastN > 0 && !mutated {
 		observation = cw.pruning.PlaceholderText
+		pruned = true
 	}
 
-	// Apply prompt injection defense: wrap untrusted tool output
-	if cw.injectionDefenseEnabled && step.IsUntrusted {
+	// Images survive only while the live observation is rendered. On any
+	// eviction (mutation or pruning) they are dropped from the wire and the
+	// re-call note is appended so the model knows the visuals are gone.
+	imagesKept := len(step.Images) > 0 && !mutated && !pruned
+	if len(step.Images) > 0 && !imagesKept {
+		observation += imageEvictedText(step.Action.Name)
+	}
+
+	// Apply prompt injection defense: wrap untrusted tool output. The same
+	// verdict flags the message so the providers carry the boundary onto the
+	// degraded tool-image turns (Message.Untrusted): the images ride a
+	// synthetic user turn OUTSIDE this fenced message on the text-only
+	// protocols, and must not reach the model unfenced through the trusted
+	// user channel.
+	untrusted := cw.injectionDefenseEnabled && step.IsUntrusted
+	if untrusted {
 		observation = security.WrapUntrustedContent(observation, step.Action.Name, nil)
 	}
 
-	return llm.Message{
+	msg := llm.Message{
 		Role:       "tool",
 		Content:    observation,
 		ToolCallID: step.Action.ID,
+		Untrusted:  untrusted,
 	}
+	if imagesKept {
+		msg.ContentBlocks = step.Images
+	}
+	return msg
 }
 
 // applyHistoryMutation replaces old tool results with cache references,

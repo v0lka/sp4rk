@@ -80,9 +80,28 @@ type googleFunctionCall struct {
 // identifies function responses by NAME (not by call ID), and requires the
 // response payload to be a JSON object.
 type googleFunctionResponse struct {
-	Name     string          `json:"name"`
+	Name string `json:"name"`
+	// Response is the mandatory JSON-object payload (the tool's text output,
+	// wrapped as {"result": ...} when it is not already a JSON object).
 	Response json.RawMessage `json:"response"`
+	// Parts carries OPTIONAL multimodal function-response parts (the only
+	// documented way to return an image inside a functionResponse). API
+	// support is UNCONFIRMED across gateway versions and model generations,
+	// so the field is emitted only when googleFunctionResponseImageParts is
+	// enabled; the default path DEGRADES tool images into an adjacent user
+	// turn instead (see buildGoogleRequest).
+	Parts []googlePart `json:"parts,omitempty"`
 }
+
+// googleFunctionResponseImageParts gates native image carriage inside
+// functionResponse parts. The generateContent FunctionResponse.parts field
+// (multimodal function responses) is not uniformly documented across Google
+// gateways and compatible endpoints, so the default is FALSE: tool-result
+// images degrade into an adjacent user turn carrying text labels and
+// inlineData parts. Flip to true (tests do) once the serving endpoint is
+// confirmed to accept the field; unsupported endpoints would reject the
+// request with 400 INVALID_ARGUMENT otherwise.
+var googleFunctionResponseImageParts = false
 
 // googleToolDecls wraps a list of function declarations under the "tools" key.
 type googleToolDecls struct {
@@ -290,6 +309,10 @@ func googleCompletion(ctx context.Context, cfg googleCompletionConfig, req ChatR
 // SAME mapped spelling, because Google pairs a response with its call by
 // NAME, not by call ID.
 func buildGoogleRequest(req ChatRequest, mapping *toolNameMapping) *googleGenerateRequest {
+	// Vision downgrade verdict rides the request (stamped by the router from
+	// the registry-resolved capabilities): image blocks render as text
+	// placeholders instead of inlineData parts anywhere on the wire.
+	visionDowngrade := req.VisionDowngrade
 	// Extract the system prompt into systemInstruction.parts (Google has no
 	// system role in contents; system text lives under systemInstruction).
 	systemPrompt, filtered := ExtractSystemPrompt(req.Messages)
@@ -323,6 +346,7 @@ func buildGoogleRequest(req ChatRequest, mapping *toolNameMapping) *googleGenera
 			// one "user" turn per tool message yields a part-count mismatch
 			// and a 400 INVALID_ARGUMENT on the first response part.
 			var parts []googlePart
+			var runTools []Message
 			for i < len(filtered) && filtered[i].Role == "tool" {
 				toolMsg := filtered[i]
 				i++
@@ -331,10 +355,31 @@ func buildGoogleRequest(req ChatRequest, mapping *toolNameMapping) *googleGenera
 				if toolMsg.Content == "" && len(toolMsg.ContentBlocks) == 0 && toolMsg.ToolCallID == "" {
 					continue
 				}
-				parts = append(parts, googleFunctionResponsePart(toolMsg, callIDToName, mapping))
+				runTools = append(runTools, toolMsg)
+				parts = append(parts, googleFunctionResponsePart(toolMsg, callIDToName, mapping, visionDowngrade))
 			}
 			if len(parts) > 0 {
 				out.Contents = append(out.Contents, googleContent{Role: "user", Parts: parts})
+				// Tool-image degradation: when the images cannot (or must not)
+				// ride inside the functionResponse parts — vision-downgraded
+				// results already carry text placeholders in their payload;
+				// otherwise the unconfirmed FunctionResponse.parts support
+				// keeps them off the wire — each image-carrying tool message
+				// gets an ADJACENT user turn (strictly after the
+				// functionResponse bundle) carrying its labels and inlineData
+				// parts.
+				if !visionDowngrade && !googleFunctionResponseImageParts {
+					for _, toolMsg := range runTools {
+						images := imageBlocks(toolMsg)
+						if len(images) == 0 {
+							continue
+						}
+						out.Contents = append(out.Contents, googleContent{
+							Role:  "user",
+							Parts: googleDegradedImageParts(googleToolImageName(toolMsg, callIDToName, mapping), images, toolMsg.Untrusted),
+						})
+					}
+				}
 			}
 			continue
 		}
@@ -343,7 +388,7 @@ func buildGoogleRequest(req ChatRequest, mapping *toolNameMapping) *googleGenera
 			i++
 			continue
 		}
-		out.Contents = append(out.Contents, convertGoogleMessage(msg, callIDToName, mapping))
+		out.Contents = append(out.Contents, convertGoogleMessage(msg, callIDToName, mapping, visionDowngrade))
 		i++
 	}
 
@@ -397,7 +442,7 @@ func buildGoogleRequest(req ChatRequest, mapping *toolNameMapping) *googleGenera
 // of consecutive tool messages into one turn via googleFunctionResponsePart.
 // This function (one tool message → one turn) remains for single-tool-result
 // calls and direct per-message conversion.
-func convertGoogleMessage(msg Message, callIDToName map[string]string, mapping *toolNameMapping) googleContent {
+func convertGoogleMessage(msg Message, callIDToName map[string]string, mapping *toolNameMapping, visionDowngrade bool) googleContent {
 	switch msg.Role {
 	case "user":
 		blocks := NormalizeContentBlocks(msg)
@@ -408,6 +453,10 @@ func convertGoogleMessage(msg Message, callIDToName map[string]string, mapping *
 				case "text":
 					parts = append(parts, googlePart{Text: blk.Text})
 				case "image":
+					if visionDowngrade {
+						parts = append(parts, googlePart{Text: VisionOmittedPlaceholder})
+						continue
+					}
 					parts = append(parts, googlePart{InlineData: &googleInlineData{
 						MimeType: blk.MediaType,
 						Data:     blk.ImageB64,
@@ -442,7 +491,7 @@ func convertGoogleMessage(msg Message, callIDToName map[string]string, mapping *
 		// call ID (resolved in googleFunctionResponsePart).
 		return googleContent{
 			Role:  "user",
-			Parts: []googlePart{googleFunctionResponsePart(msg, callIDToName, mapping)},
+			Parts: []googlePart{googleFunctionResponsePart(msg, callIDToName, mapping, visionDowngrade)},
 		}
 
 	default:
@@ -462,17 +511,69 @@ func convertGoogleMessage(msg Message, callIDToName map[string]string, mapping *
 // toolname.go). The response payload must be a JSON object: the content is
 // used verbatim when it is already a JSON object, otherwise wrapped as
 // {"result": ...}.
-func googleFunctionResponsePart(msg Message, callIDToName map[string]string, mapping *toolNameMapping) googlePart {
+//
+// visionDowngrade acknowledges each image the result carries as an "[image
+// omitted: model lacks vision]" line appended to the payload text (nothing
+// binary reaches the wire). Otherwise, when googleFunctionResponseImageParts
+// is enabled, the images ride the functionResponse's optional Parts as
+// inlineData; disabled (the default), buildGoogleRequest degrades them into
+// an adjacent user turn instead — this part stays text-only there.
+func googleFunctionResponsePart(msg Message, callIDToName map[string]string, mapping *toolNameMapping, visionDowngrade bool) googlePart {
 	name := msg.ToolCallID
 	if n, ok := callIDToName[msg.ToolCallID]; ok {
 		name = n
 	}
-	return googlePart{
+	content := msg.Content
+	images := imageBlocks(msg)
+	if visionDowngrade {
+		content = appendOmittedPlaceholders(content, len(images))
+	}
+	part := googlePart{
 		FunctionResp: &googleFunctionResponse{
 			Name:     mapping.wireFor(name),
-			Response: googleFunctionResponsePayload(msg.Content),
+			Response: googleFunctionResponsePayload(content),
 		},
 	}
+	if !visionDowngrade && googleFunctionResponseImageParts && len(images) > 0 {
+		for _, img := range images {
+			part.FunctionResp.Parts = append(part.FunctionResp.Parts, googlePart{
+				InlineData: &googleInlineData{
+					MimeType: img.MediaType,
+					Data:     img.ImageB64,
+				},
+			})
+		}
+	}
+	return part
+}
+
+// googleToolImageName resolves the wire tool name a degradation label carries:
+// the call ID → real name index first (assistant turns), then the wire
+// mapping — mirroring googleFunctionResponsePart's name resolution.
+func googleToolImageName(msg Message, callIDToName map[string]string, mapping *toolNameMapping) string {
+	name := msg.ToolCallID
+	if n, ok := callIDToName[msg.ToolCallID]; ok {
+		name = n
+	}
+	return mapping.wireFor(name)
+}
+
+// googleDegradedImageParts builds the parts of one degraded tool-image user
+// turn: per image, a "[image from <tool> call N]" text part followed by the
+// inlineData part carrying the picture. When untrusted is set
+// (Message.Untrusted — the tool output was wrapped in the untrusted-content
+// boundary) each label re-establishes that boundary right next to the image
+// bytes, so the adjacent turn does not hand unfenced adversarial content
+// through the trusted user channel.
+func googleDegradedImageParts(toolName string, images []ContentBlock, untrusted bool) []googlePart {
+	parts := make([]googlePart, 0, len(images)*2)
+	for i, img := range images {
+		parts = append(parts, googlePart{Text: ToolImageLabelText(toolName, i+1, untrusted)}, googlePart{InlineData: &googleInlineData{
+			MimeType: img.MediaType,
+			Data:     img.ImageB64,
+		}})
+	}
+	return parts
 }
 
 // buildToolCallIDIndex scans conversation messages for assistant tool calls and

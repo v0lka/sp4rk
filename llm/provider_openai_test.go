@@ -302,7 +302,7 @@ func TestOpenAIProvider_ConvertRequestMessage(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			result := p.convertRequestMessage(tt.msg, nil)
+			result := p.convertRequestMessage(tt.msg, nil, false)
 			// The result is a union type, we need to check the actual type
 			switch {
 			case result.OfUser != nil:
@@ -345,7 +345,7 @@ func TestOpenAIProvider_ConvertRequestMessage_WithToolCalls(t *testing.T) {
 		},
 	}
 
-	result := p.convertRequestMessage(msg, nil)
+	result := p.convertRequestMessage(msg, nil, false)
 
 	// The result is a union type, check for assistant message with tool calls
 	if result.OfAssistant == nil {
@@ -375,7 +375,7 @@ func TestOpenAIProvider_ConvertRequestMessage_ReasoningContent(t *testing.T) {
 		ReasoningContent: "This is my internal reasoning.",
 	}
 
-	result := p.convertRequestMessage(msg, nil)
+	result := p.convertRequestMessage(msg, nil, false)
 
 	if result.OfAssistant == nil {
 		t.Fatalf("expected assistant message, got nil")
@@ -425,7 +425,7 @@ func TestOpenAIProvider_ConvertRequestMessage_OmitReasoningHistory(t *testing.T)
 		},
 	}
 
-	result := p.convertRequestMessage(msg, nil)
+	result := p.convertRequestMessage(msg, nil, false)
 
 	if result.OfAssistant == nil {
 		t.Fatalf("expected assistant message, got nil")
@@ -462,7 +462,7 @@ func TestOpenAIProvider_ConvertRequestMessage_ReasoningContentWithToolCalls(t *t
 		},
 	}
 
-	result := p.convertRequestMessage(msg, nil)
+	result := p.convertRequestMessage(msg, nil, false)
 
 	if result.OfAssistant == nil {
 		t.Fatalf("expected assistant message, got nil")
@@ -501,7 +501,7 @@ func TestOpenAIProvider_ConvertRequestMessage_ReasoningContentEmptyContent(t *te
 		},
 	}
 
-	result := p.convertRequestMessage(msg, nil)
+	result := p.convertRequestMessage(msg, nil, false)
 
 	if result.OfAssistant == nil {
 		t.Fatalf("expected assistant message, got nil")
@@ -535,7 +535,7 @@ func TestOpenAIProvider_ConvertRequestMessage_EmptyContentOmitted(t *testing.T) 
 		},
 	}
 
-	result := p.convertRequestMessage(msg, nil)
+	result := p.convertRequestMessage(msg, nil, false)
 	if result.OfAssistant == nil {
 		t.Fatalf("expected assistant message, got nil")
 	}
@@ -561,7 +561,7 @@ func TestOpenAIProvider_ConvertRequestMessage_EmptyReasoningContentWithToolCalls
 		},
 	}
 
-	result := p.convertRequestMessage(msg, nil)
+	result := p.convertRequestMessage(msg, nil, false)
 	if result.OfAssistant == nil {
 		t.Fatalf("expected assistant message, got nil")
 	}
@@ -597,7 +597,7 @@ func TestOpenAIProvider_ConvertRequestMessage_EmptyReasoningContentNoToolCalls(t
 		ToolCalls:        nil,
 	}
 
-	result := p.convertRequestMessage(msg, nil)
+	result := p.convertRequestMessage(msg, nil, false)
 	if result.OfAssistant == nil {
 		t.Fatalf("expected assistant message, got nil")
 	}
@@ -630,7 +630,7 @@ func TestOpenAIProvider_ReasoningContentExtraFieldsPreserved(t *testing.T) {
 		ReasoningContent: "my reasoning",
 	}
 
-	union := p.convertRequestMessage(msg, nil)
+	union := p.convertRequestMessage(msg, nil, false)
 	if union.OfAssistant == nil {
 		t.Fatal("expected assistant")
 	}

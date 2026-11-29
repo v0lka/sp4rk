@@ -283,13 +283,17 @@ func summarizeConversationBlocks(ctx context.Context, msgs []llm.Message, blockS
 // conversationBlockText renders a block of conversation messages as plain text
 // for LLM summarization ("User: ..."/"Assistant: ..." lines). Each message's
 // text is capped at truncateChars (UTF-8 aware); user messages with content
-// blocks are flattened via userMessageText.
+// blocks are flattened via userMessageText and tool messages with content
+// blocks via toolMessageText.
 func conversationBlockText(msgs []llm.Message, truncateChars int) string {
 	var b strings.Builder
 	for _, m := range msgs {
 		text := m.Content
-		if m.Role == "user" {
+		switch m.Role {
+		case "user":
 			text = userMessageText(m)
+		case "tool":
+			text = toolMessageText(m)
 		}
 		if truncateChars > 0 && len(text) > truncateChars {
 			text = strutil.TruncateUTF8(text, truncateChars)
@@ -323,6 +327,27 @@ func userMessageText(msg llm.Message) string {
 			b.WriteString("[image attached]")
 		default:
 			// Unknown block types are skipped (consistent with providers).
+		}
+	}
+	return b.String()
+}
+
+// toolMessageText extracts the textual representation of a tool message for
+// inclusion in a conversation summary. A tool message's ContentBlocks carry
+// only image blocks (the observation text rides Content), so the text is the
+// plain Content with one "[image attached]" placeholder appended per image
+// block — the same placeholder userMessageText uses for user messages (image
+// data is not useful in a text summary). Empty ContentBlocks render the plain
+// Content unchanged (backward compatible).
+func toolMessageText(msg llm.Message) string {
+	if len(msg.ContentBlocks) == 0 {
+		return msg.Content
+	}
+	var b strings.Builder
+	b.WriteString(msg.Content)
+	for _, blk := range msg.ContentBlocks {
+		if blk.Type == "image" {
+			b.WriteString("[image attached]")
 		}
 	}
 	return b.String()

@@ -26,6 +26,7 @@ import (
 	"io"
 	"io/fs"
 	"math"
+	"os"
 )
 
 // ErrNotRegular marks a path that is not a regular file — a FIFO, socket,
@@ -99,6 +100,40 @@ func ReadFileLimited(path string, limit int64) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	return readLimited(f, path, limit)
+}
+
+// ReadFileNoFollow reads the named file like ReadFile but never follows a
+// symlink at the path's final component: the open is kernel-side no-follow
+// (OpenFileNoFollow on every platform), so a link planted — or swapped in
+// between a check and the read — is never dereferenced. The common
+// Lstat-then-ReadFile pattern refuses the symlink seen at Lstat time but
+// leaves exactly that swap window open. Same error contract as ReadFile: a
+// missing file returns the underlying open error (testable with
+// errors.Is(err, fs.ErrNotExist)); a present-but-non-regular path returns a
+// *NotRegularError; an oversized path returns a *TooLargeError; a
+// final-component symlink returns the no-follow open error (ELOOP on unix).
+func ReadFileNoFollow(path string) ([]byte, error) {
+	return ReadFileNoFollowLimited(path, DefaultMaxFileSize)
+}
+
+// ReadFileNoFollowLimited is ReadFileNoFollow with an explicit size cap (see
+// ReadFileLimited for the cap semantics).
+func ReadFileNoFollowLimited(path string, limit int64) ([]byte, error) {
+	if limit < 0 {
+		limit = 0
+	}
+	f, err := OpenFileNoFollow(path, os.O_RDONLY, 0)
+	if err != nil {
+		return nil, err
+	}
+	return readLimited(f, path, limit)
+}
+
+// readLimited drains an already-verified open file under the byte cap — the
+// shared body of ReadFileLimited and ReadFileNoFollowLimited. Takes ownership
+// of f (closes it).
+func readLimited(f *os.File, path string, limit int64) ([]byte, error) {
 	defer func() { _ = f.Close() }()
 	// Read up to limit+1 bytes so an oversized file is detected without
 	// buffering more than one byte past the cap. The guard keeps limit+1 from

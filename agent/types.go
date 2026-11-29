@@ -60,6 +60,17 @@ type Step struct {
 	// is disabled. Used by ContextWindow to replace old tool results with a
 	// cache reference (regular history mutation), reducing O(n²) replay cost.
 	CacheHash string `json:"cache_hash,omitempty"`
+	// Images carries the visual content blocks (screenshots, rendered
+	// previews) the tool returned in this step's result (mirrors
+	// tools.ToolResult.Images). They ride the tool-role message built by
+	// memory.ContextWindow (as Message.ContentBlocks) while the step's live
+	// observation is rendered; when history mutation or pruning replaces the
+	// content, the images are dropped and a
+	// "[image evicted — re-call <tool>]" note is appended instead (images
+	// are not in the textual ToolResultCache). Compaction flattens them to
+	// "[image attached]". Empty for text-only results — the zero value
+	// preserves the legacy behavior byte-for-byte.
+	Images []llm.ContentBlock `json:"images,omitempty"`
 	// MutationEpoch records the ContextWindow history-mutation epoch the step
 	// was created in. The window bumps its epoch counter whenever a history
 	// rewrite invalidates the request prefix (tool-result eviction or output

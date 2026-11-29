@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/v0lka/sp4rk/llm"
 	"github.com/v0lka/sp4rk/pathutil"
 )
 
@@ -101,10 +102,25 @@ type ToolResult struct {
 	// ErrorKind classifies the error when IsError is true (see
 	// [ToolErrorKind]). The zero value is the legacy "unspecified" class:
 	// [ErrorResult] keeps it, so a plain error result is indistinguishable
-	// from a pre-field result by design. Only constructors that know the
-	// failure stage ([InvalidCallResult], [ParseInputError],
-	// [ToolNotFoundResult]) stamp it.
+	// from a pre-field result by design. Constructors that know the failure
+	// stage ([InvalidCallResult], [ParseInputError], [ToolNotFoundResult])
+	// stamp it, and so do tools whose failure classification is part of
+	// their published contract (e.g. web_fetch's image path stamps
+	// [ToolErrorExecution] for its refusals — see
+	// specs/domains/tool-system/builtins.md); everything else keeps the
+	// zero legacy class.
 	ErrorKind ToolErrorKind
+	// Images carries optional visual content blocks (screenshots, rendered
+	// previews) returned alongside the textual Content. Empty for every
+	// text-only result — the zero value preserves the legacy behavior
+	// byte-for-byte. Blocks must satisfy the [llm.ContentBlock] image
+	// contract (MediaType + base64 ImageB64 without the "data:" prefix);
+	// providers validate at the boundary. Images are NOT written to the
+	// executor's textual ToolResultCache: they ride [agent.Step.Images]
+	// into the LLM context only, so history eviction replaces them with a
+	// re-call placeholder instead of a cache reference (see
+	// memory.ContextWindow).
+	Images []llm.ContentBlock
 }
 
 // ToolSourceCategory classifies a tool's origin for routing and display.
