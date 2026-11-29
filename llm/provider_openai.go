@@ -377,14 +377,20 @@ func (p *OpenAIProvider) ChatCompletion(ctx context.Context, req ChatRequest) (*
 	}
 
 	choice := resp.Choices[0]
-	message := p.convertChatResponseMessage(choice.Message, mapping)
+	// Compute the stop reason BEFORE the message conversion: the tool-call
+	// sanitation log inside convertChatResponseArguments carries the raw
+	// finish reason (the truncation tell for invalid/repaired arguments).
 	stopReason := MapStopReason(choice.FinishReason, openAIStopReasonMap)
+	message := p.convertChatResponseMessage(choice.Message, mapping, choice.FinishReason, req.Model)
 
 	return &ChatResponse{
 		Message:    message,
 		Reasoning:  message.ReasoningContent,
 		StopReason: stopReason,
-		Usage:      chatCompletionUsage(resp.Usage),
+		// The raw "length" finish reason is the output-token truncation
+		// signal; the mapped max_tokens stop reason is unchanged either way.
+		TruncatedByTokenLimit: stopReason == "max_tokens",
+		Usage:                 chatCompletionUsage(resp.Usage),
 	}, nil
 }
 
@@ -523,13 +529,17 @@ func (p *OpenAIProvider) chatCompletionStream(ctx context.Context, req ChatReque
 		message.Content = refusal.String()
 		p.log().Warn("openai: assistant reply is a refusal", "provider", p.name)
 	}
-	finalizeToolCallArguments(p.log(), p.name, message.ToolCalls)
+	finalizeToolCallArguments(p.log(), p.name, finish, req.Model, message.ToolCalls)
 
+	stopReason := MapStopReason(finish, openAIStopReasonMap)
 	return &ChatResponse{
 		Message:    message,
 		Reasoning:  message.ReasoningContent,
-		StopReason: MapStopReason(finish, openAIStopReasonMap),
-		Usage:      usage,
+		StopReason: stopReason,
+		// The raw "length" finish reason is the output-token truncation
+		// signal; the mapped max_tokens stop reason is unchanged either way.
+		TruncatedByTokenLimit: stopReason == "max_tokens",
+		Usage:                 usage,
 	}, nil
 }
 
@@ -1181,7 +1191,12 @@ func (p *OpenAIProvider) convertRequestMessage(msg Message, mapping *toolNameMap
 // mapping reverses the wire tool-call names back to the registered names the
 // executor dispatches by (see toolname.go); names outside the request's
 // catalog pass through unchanged.
-func (p *OpenAIProvider) convertChatResponseMessage(msg oai.ChatCompletionMessage, mapping *toolNameMapping) Message {
+//
+// finishReason is the choice's raw wire finish reason ("" when unknown) and
+// model the request's model ID; both ride the tool-call sanitation Warn
+// record when arguments arrive invalid or repaired (see
+// finalizeToolCallArguments).
+func (p *OpenAIProvider) convertChatResponseMessage(msg oai.ChatCompletionMessage, mapping *toolNameMapping, finishReason, model string) Message {
 	result := Message{
 		Role:    string(msg.Role),
 		Content: msg.Content,
@@ -1211,7 +1226,7 @@ func (p *OpenAIProvider) convertChatResponseMessage(msg oai.ChatCompletionMessag
 		}
 	}
 
-	finalizeToolCallArguments(p.log(), p.name, result.ToolCalls)
+	finalizeToolCallArguments(p.log(), p.name, finishReason, model, result.ToolCalls)
 
 	return result
 }

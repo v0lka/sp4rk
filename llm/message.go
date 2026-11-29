@@ -344,6 +344,20 @@ type ChatResponse struct {
 	Reasoning  string     `json:"reasoning"` // Extended thinking/reasoning (if model supports)
 	Usage      TokenUsage `json:"usage"`
 	StopReason string     `json:"stop_reason"` // "end_turn" | "tool_use" | "max_tokens"
+	// TruncatedByTokenLimit reports that the provider ended generation
+	// because the response hit its output-token limit (OpenAI Chat
+	// Completions finish reason "length", Responses status
+	// incomplete/max_output_tokens, Google finishReason MAX_TOKENS,
+	// Anthropic stop_reason max_tokens). StopReason cannot carry this
+	// signal reliably: every converter maps a response carrying tool calls
+	// to "tool_use" before the truncation reason would surface, so a
+	// response truncated mid-tool-call is otherwise indistinguishable from
+	// a deliberate stop. This field preserves the provider's truncation
+	// signal as advisory metadata only — dispatch semantics keep keying off
+	// StopReason and ToolCalls presence, and consumers must never branch
+	// control flow on it. Every converter sets it from the raw wire signal
+	// BEFORE any tool_use stop-reason override applies.
+	TruncatedByTokenLimit bool `json:"truncated_by_token_limit,omitempty"`
 }
 
 // TokenUsage — token consumption tracking.

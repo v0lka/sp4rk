@@ -660,7 +660,7 @@ func TestOpenAIProvider_ConvertChatResponseMessage(t *testing.T) {
 			Role:    "assistant",
 			Content: "Hello!",
 		}
-		result := p.convertChatResponseMessage(oaiMsg, nil)
+		result := p.convertChatResponseMessage(oaiMsg, nil, "", "")
 		if result.Role != "assistant" {
 			t.Errorf("role = %q, want 'assistant'", result.Role)
 		}
@@ -687,7 +687,7 @@ func TestOpenAIProvider_ConvertChatResponseMessage(t *testing.T) {
 				},
 			},
 		}
-		result := p.convertChatResponseMessage(oaiMsg, nil)
+		result := p.convertChatResponseMessage(oaiMsg, nil, "", "")
 		if len(result.ToolCalls) != 1 {
 			t.Fatalf("expected 1 tool call, got %d", len(result.ToolCalls))
 		}
@@ -719,7 +719,7 @@ func TestConvertChatResponseMessage_WithReasoningContent(t *testing.T) {
 		t.Fatalf("RawJSON does not contain reasoning_content: %s", oaiMsg.RawJSON())
 	}
 
-	result := p.convertChatResponseMessage(oaiMsg, nil)
+	result := p.convertChatResponseMessage(oaiMsg, nil, "", "")
 
 	if result.ReasoningContent != "I need to find the file." {
 		t.Errorf("ReasoningContent = %q, want 'I need to find the file.'", result.ReasoningContent)
@@ -1060,7 +1060,7 @@ func TestOpenAIProvider_EndToEnd_ReasoningContent(t *testing.T) {
 	}
 
 	// 1. Convert response message
-	msg := p.convertChatResponseMessage(oaiMsg, nil)
+	msg := p.convertChatResponseMessage(oaiMsg, nil, "", "")
 	if msg.ReasoningContent != "I need to find the file." {
 		t.Fatalf("convertChatResponseMessage lost reasoning_content: %q", msg.ReasoningContent)
 	}
@@ -1137,7 +1137,7 @@ func TestOpenAIProvider_FullChatCompletionResponse_ReasoningContent(t *testing.T
 		t.Fatalf("RawJSON does not contain reasoning_content: %s", msg.RawJSON())
 	}
 
-	result := p.convertChatResponseMessage(msg, nil)
+	result := p.convertChatResponseMessage(msg, nil, "", "")
 	if result.ReasoningContent != "I need to find the file." {
 		t.Errorf("ReasoningContent = %q, want 'I need to find the file.'", result.ReasoningContent)
 	}

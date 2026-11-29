@@ -44,6 +44,7 @@
 | Multi-protocol routing (Responses/Anthropic/Google/Chat), multimodal content blocks | [domains/llm-providers.md](domains/llm-providers.md)                            |
 | Tool results carrying images (vision loop), their eviction and compaction | [decisions/015-tool-result-image-channel.md](decisions/015-tool-result-image-channel.md), [contracts/tools.md](contracts/tools.md), [domains/tool-system/README.md](domains/tool-system/README.md) |
 | Anthropic prompt caching (cache_control breakpoints) and thinking-block round-trip | [domains/llm-providers.md](domains/llm-providers.md), [decisions/013-anthropic-prompt-caching-thinking-carriage.md](decisions/013-anthropic-prompt-caching-thinking-carriage.md) |
+| Output-token truncation signal on responses (tool_use stop-reason override) | [domains/llm-providers.md](domains/llm-providers.md), [contracts/llm-providers.md](contracts/llm-providers.md), [decisions/016-truncated-by-token-limit-signal.md](decisions/016-truncated-by-token-limit-signal.md) |
 | Skill system, activation, resources                           | [domains/skills.md](domains/skills.md)                                          |
 | Subagent Profiles, AGENT.md discovery, per-agent model/tools  | [domains/agents.md](domains/agents.md)                                          |
 | Prompt builder, system-prompt composition                     | [domains/prompt-building.md](domains/prompt-building.md)                        |
@@ -182,3 +183,4 @@ See [META.md](META.md) for document templates, naming rules, and update protocol
 - [013-anthropic-prompt-caching-thinking-carriage.md](decisions/013-anthropic-prompt-caching-thinking-carriage.md) - Anthropic cache-control breakpoints and thinking-block carriage on llm.Message
 - [014-graceful-completion-at-budget-boundary.md](decisions/014-graceful-completion-at-budget-boundary.md) - Graceful completion at the step-limit budget boundary (salvage of a guard-passed intercepted finish)
 - [015-tool-result-image-channel.md](decisions/015-tool-result-image-channel.md) - Tool result image channel (ToolResult.Images → Step.Images → tool-message ContentBlocks; re-call placeholder on eviction, [image attached] flattening on compaction)
+- [016-truncated-by-token-limit-signal.md](decisions/016-truncated-by-token-limit-signal.md) - ChatResponse.TruncatedByTokenLimit: output-token truncation signal preserved separately from StopReason (set from the raw wire signal before every tool_use override)

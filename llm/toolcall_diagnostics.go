@@ -7,9 +7,26 @@ import (
 	"unicode/utf8"
 )
 
-// maxLoggedToolArgs bounds the raw argument payload captured per tool call so a
-// single oversized or duplicated arguments string cannot flood the logs.
+// maxLoggedToolArgs bounds the raw argument payload captured per tool call on
+// the Debug path (arguments valid as received) so a single oversized or
+// duplicated arguments string cannot flood the logs.
 const maxLoggedToolArgs = 1024
+
+// maxLoggedInvalidToolArgs relaxes the raw-payload bound for Warn-level
+// records: arguments that arrived invalid (dispatch outcome parse_error) and
+// the pre-repair originals (raw_arguments) of repaired calls. There the
+// oversize payload IS the diagnostic signal — historically unclassifiable
+// tool-call failures carried payloads tens of KB long (observed ~33 KB),
+// which a 1 KB cap cut into undiagnosability — so the Warn cap sits an order
+// of magnitude higher while valid Debug records keep the tight bound. The
+// relaxation widens what a Warn record exposes: tool arguments may embed
+// credential-shaped material the model legitimately handled, and one record
+// can carry ~128 KB of it (arguments + raw_arguments at this cap). That is a
+// deliberate operator-local diagnostic tradeoff, not an accident — these logs
+// stay local and the payloads are the thing being diagnosed — but an operator
+// shipping them to a third-party aggregator should treat this record class as
+// sensitive.
+const maxLoggedInvalidToolArgs = 64 * 1024
 
 // repairableDurationKeys lists the argument keys whose values are duration
 // strings (Go time.ParseDuration spellings). Only these keys qualify for the
@@ -22,6 +39,22 @@ var repairableDurationKeys = map[string]struct{}{
 	"timeout_seconds": {},
 	"timeout_ms":      {},
 }
+
+// repairableBareListKeys lists the argument keys whose values may arrive as an
+// unquoted, comma-separated bare list of identifier tokens
+// (`{"keywords": a, b, c}`). Only these keys qualify for the bare-list
+// repair; a bare list under any other key is left as-is.
+var repairableBareListKeys = map[string]struct{}{
+	"keywords": {},
+}
+
+// Bare-list repair limits: a candidate is at most maxRepairableListTokens
+// tokens spanning at most maxRepairableListSpan bytes (from the first token
+// up to the terminator). A candidate exceeding either limit is not repaired.
+const (
+	maxRepairableListTokens = 32
+	maxRepairableListSpan   = 8 << 10 // 8 KB
+)
 
 // argSanitization records the outcome of sanitizeToolCallArguments for logging.
 type argSanitization struct {
@@ -38,9 +71,19 @@ type argSanitization struct {
 // then records the arguments (see logToolCallArguments). Sanitation runs
 // unconditionally — before any log-level check — so repaired arguments reach
 // dispatch even when logging is fully disabled.
-func finalizeToolCallArguments(logger *slog.Logger, provider string, calls []ToolCall) {
+//
+// finishReason is the provider's raw end-of-generation signal as received on
+// the wire (pre-mapping, pre-tool_use-override — e.g. OpenAI "length", Google
+// "MAX_TOKENS", Anthropic "max_tokens", the Responses API
+// "incomplete(max_output_tokens)" status spelling); empty when the caller has
+// no wire signal. model is the request's model ID, empty when the call site
+// does not have it trivially at hand. Both ride the Warn record emitted for
+// invalid or repaired arguments (finish/model attributes), which is the
+// operator's main truncation tell: arguments cut off at the output-token
+// limit arrive as invalid or repaired JSON.
+func finalizeToolCallArguments(logger *slog.Logger, provider, finishReason, model string, calls []ToolCall) {
 	san := sanitizeToolCallArguments(calls)
-	logToolCallArguments(logger, provider, calls, san)
+	logToolCallArguments(logger, provider, finishReason, model, calls, san)
 }
 
 // sanitizeToolCallArguments applies repairToolCallInput to every call in place
@@ -80,7 +123,10 @@ func sanitizeToolCallArguments(calls []ToolCall) *argSanitization {
 //  2. a trailing comma before `}` / `]`;
 //  3. a raw \n, \r or \t byte inside a JSON string token, key or value
 //     (`"a<NL>b"` → `"a\nb"`) — some models emit multi-line string
-//     values with literal newlines, which JSON forbids inside strings.
+//     values with literal newlines, which JSON forbids inside strings;
+//  4. an unquoted, comma-separated bare list of identifier tokens under a
+//     known list key (`{"keywords": a, b}` → `{"keywords": ["a","b"]}`) —
+//     some models emit keyword arrays without quotes or brackets.
 //
 // The rewrite is deterministic and narrow: string tokens are copied
 // verbatim except for the three raw control bytes above, only the exact
@@ -143,6 +189,23 @@ func repairToolCallInput(input []byte) ([]byte, bool) {
 						out = append(out, '"')
 						i = end
 						continue
+					}
+				}
+			}
+			// Bare-list repair: a known key directly followed by an
+			// unquoted, comma-separated run of bare identifier tokens
+			// (`"keywords": a, b}` → `"keywords": ["a","b"]}`).
+			if i > start+2 && isBareListKey(input[start+1:i-1]) {
+				j := skipJSONWS(input, i)
+				if j < n && input[j] == ':' {
+					j = skipJSONWS(input, j+1)
+					if j < n && isBareIdentStart(input[j]) {
+						if end, arr, ok := repairBareListSpan(input, j); ok {
+							out = append(out, input[i:j]...)
+							out = append(out, arr...)
+							i = end
+							continue
+						}
 					}
 				}
 			}
@@ -226,6 +289,88 @@ func matchDurationToken(input []byte, i int) (int, bool) {
 	return 0, false
 }
 
+// isBareListKey reports whether key (the raw bytes between an argument key's
+// quotes) is in repairableBareListKeys.
+func isBareListKey(key []byte) bool {
+	_, ok := repairableBareListKeys[string(key)]
+	return ok
+}
+
+// isBareIdentStart reports whether c may start a bare identifier token (an
+// ASCII letter or underscore).
+func isBareIdentStart(c byte) bool {
+	return c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+}
+
+// isBareIdentChar reports whether c may continue a bare identifier token (a
+// letter, digit or underscore).
+func isBareIdentChar(c byte) bool {
+	return isBareIdentStart(c) || (c >= '0' && c <= '9')
+}
+
+// repairBareListSpan scans the comma-separated run of bare identifier tokens
+// that starts at input[i] (the caller has already checked isBareIdentStart)
+// and returns the offset of the run's terminating `}` / `]` together with the
+// replacement `["tok1","tok2",...]`. Tokens are split on commas and trimmed;
+// the scan aborts — returning ok=false — when a token is empty (including the
+// trailing comma before the terminator, `a, b,}`), contains bytes outside the
+// bare-identifier alphabet, the run exceeds either bare-list limit, or the
+// run ends without a `}` / `]` terminator. The scan is pure look-ahead: no
+// caller state changes when it fails.
+func repairBareListSpan(input []byte, i int) (end int, replacement []byte, ok bool) {
+	n := len(input)
+	spanStart := i
+	var tokens [][]byte
+	for {
+		i = skipJSONWS(input, i) // trim leading ws after ':' and after each ','
+		start := i
+		for i < n && isBareIdentChar(input[i]) {
+			i++
+		}
+		if i == start {
+			return 0, nil, false // empty token: aborts the candidate
+		}
+		tokens = append(tokens, input[start:i])
+		if len(tokens) > maxRepairableListTokens {
+			return 0, nil, false
+		}
+		i = skipJSONWS(input, i)
+		if i >= n {
+			return 0, nil, false // the run ends without a terminator
+		}
+		if input[i] == ',' {
+			i++
+			continue
+		}
+		break
+	}
+	if input[i] != '}' && input[i] != ']' {
+		return 0, nil, false
+	}
+	if i-spanStart > maxRepairableListSpan {
+		return 0, nil, false
+	}
+	size := 2 // brackets
+	for idx, tok := range tokens {
+		if idx > 0 {
+			size++
+		}
+		size += len(tok) + 2 // quotes
+	}
+	quoted := make([]byte, 0, size)
+	quoted = append(quoted, '[')
+	for idx, tok := range tokens {
+		if idx > 0 {
+			quoted = append(quoted, ',')
+		}
+		quoted = append(quoted, '"')
+		quoted = append(quoted, tok...)
+		quoted = append(quoted, '"')
+	}
+	quoted = append(quoted, ']')
+	return i, quoted, true
+}
+
 // logToolCallArguments records each tool call's argument payload as it will
 // dispatch. It exists to diagnose tool-call argument parse failures (e.g.
 // `invalid character 'g' looking for beginning of value`, which tools surface
@@ -237,8 +382,16 @@ func matchDurationToken(input []byte, i int) (int, bool) {
 // without enabling debug logging — including payloads a repair fixed
 // (repaired=true), so the provider-quirk signal stays observable; only calls
 // valid exactly as received stay at Debug. san may be nil (no sanitation
-// happened); logger may be nil (→ slog.Default()).
-func logToolCallArguments(logger *slog.Logger, provider string, calls []ToolCall, san *argSanitization) {
+// happened); logger may be nil (→ slog.Default()). finishReason and model
+// ride the record as finish/model attributes when non-empty (see
+// finalizeToolCallArguments).
+//
+// The raw-payload cap follows the record's disposition: valid Debug records
+// truncate at maxLoggedToolArgs; Warn records (parse_error or repaired)
+// truncate at maxLoggedInvalidToolArgs, where the oversize payload is the
+// diagnostic being captured. Both the dispatch projection (arguments) and the
+// pre-repair original (raw_arguments) share the record-level cap.
+func logToolCallArguments(logger *slog.Logger, provider, finishReason, model string, calls []ToolCall, san *argSanitization) {
 	if len(calls) == 0 {
 		return
 	}
@@ -249,9 +402,12 @@ func logToolCallArguments(logger *slog.Logger, provider string, calls []ToolCall
 	for i, call := range calls {
 		wasRepaired := san != nil && i < len(san.repaired) && san.repaired[i]
 		valid := json.Valid(call.Input)
+		warn := !valid || wasRepaired
 		level := slog.LevelDebug
-		if !valid || wasRepaired {
+		argCap := maxLoggedToolArgs
+		if warn {
 			level = slog.LevelWarn
+			argCap = maxLoggedInvalidToolArgs
 		}
 		if !logger.Enabled(ctx, level) {
 			continue
@@ -266,10 +422,16 @@ func logToolCallArguments(logger *slog.Logger, provider string, calls []ToolCall
 			// Dispatch projection at this layer: valid arguments dispatch to
 			// the tool; invalid ones surface downstream as ParseInputError.
 			slog.String("dispatch_outcome", dispatchOutcome(valid)),
-			slog.String("arguments", truncateArgsForLog(string(call.Input))),
+			slog.String("arguments", truncateArgsForLog(string(call.Input), argCap)),
+		}
+		if finishReason != "" {
+			attrs = append(attrs, slog.String("finish", finishReason))
+		}
+		if model != "" {
+			attrs = append(attrs, slog.String("model", model))
 		}
 		if wasRepaired && i < len(san.originals) && san.originals[i] != nil {
-			attrs = append(attrs, slog.String("raw_arguments", truncateArgsForLog(string(san.originals[i]))))
+			attrs = append(attrs, slog.String("raw_arguments", truncateArgsForLog(string(san.originals[i]), argCap)))
 		}
 		logger.LogAttrs(ctx, level, "tool call arguments received", attrs...)
 	}
@@ -291,17 +453,19 @@ func dispatchOutcome(valid bool) string {
 	return dispatchParseError
 }
 
-// truncateArgsForLog bounds an arguments payload to maxLoggedToolArgs bytes for
-// logging, marking the cut so a truncated value is never mistaken for the whole.
-// The cut point is backed off to a UTF-8 rune boundary: tool arguments routinely
+// truncateArgsForLog bounds an arguments payload to limit bytes for logging,
+// marking the cut so a truncated value is never mistaken for the whole. The
+// cut point is backed off to a UTF-8 rune boundary: tool arguments routinely
 // carry non-ASCII text (file paths, file contents), and splitting a multi-byte
 // rune would end the logged prefix with invalid UTF-8 that renders as U+FFFD
-// mojibake in text handlers.
-func truncateArgsForLog(s string) string {
-	if len(s) <= maxLoggedToolArgs {
+// mojibake in text handlers. limit is maxLoggedToolArgs for valid Debug
+// records and maxLoggedInvalidToolArgs for Warn records (parse_error or
+// repaired), where the oversize payload is the diagnostic being captured.
+func truncateArgsForLog(s string, limit int) string {
+	if len(s) <= limit {
 		return s
 	}
-	end := maxLoggedToolArgs
+	end := limit
 	for end > 0 && !utf8.RuneStart(s[end]) {
 		end--
 	}

@@ -11,17 +11,42 @@ import (
 // that is not in the catalog, which it must correct rather than retry.
 // It suggests removing only the functions. prefix, and only when the candidate
 // is BOTH confirmed available by the available predicate AND within the
-// effective catalog scope attached to ctx (see WithCatalogScope). It never
-// dispatches the candidate; callers must perform exact lookup before using
-// this helper. Without a scope attached (an unrestricted caller), availability
-// alone decides.
+// effective catalog scope attached to ctx (see WithCatalogScope). A bare name
+// matching a known alias in toolAliasHints suggests the canonical catalog tool
+// instead, under the same availability+scope gates; the prefix suggestion
+// takes precedence, so a tool registered under the alias name itself wins by
+// construction — the alias path is reachable only after exact-lookup failure.
+// It never dispatches the candidate; callers must perform exact lookup before
+// using this helper. Without a scope attached (an unrestricted caller),
+// availability alone decides.
 func ToolNotFoundResult(ctx context.Context, name string, available func(string) bool) ToolResult {
 	result := InvalidCallResult("tool not found: %s", name)
 	candidate, prefixed := strings.CutPrefix(name, "functions.")
 	if prefixed && candidate != "" && available != nil && catalogContains(ctx, candidate) && available(candidate) {
 		result.Content += fmt.Sprintf("; use the exact catalog name %q in batch.calls[].tool or as the direct tool call name, without adding the functions. namespace", candidate)
+	} else if canonical, aliased := toolAliasHints[name]; aliased && available != nil && catalogContains(ctx, canonical) && available(canonical) {
+		result.Content += fmt.Sprintf("; use the exact catalog name %q in batch.calls[].tool or as the direct tool call name", canonical)
 	}
 	return result
+}
+
+// toolAliasHints maps observed alias names — raw shell command names and tools
+// from other hosts' catalogs the model reaches for by habit — to the canonical
+// catalog tool with the same role. It is diagnostic-only: ToolNotFoundResult
+// consults it after exact lookup has already failed and, mirroring the
+// functions. prefix suggestion, recommends the canonical name only when it is
+// BOTH available by the available predicate AND within the effective catalog
+// scope attached to ctx, so a stale alias pointing at an out-of-scope or
+// unavailable tool silently yields no hint. A tool registered under the alias
+// name itself (an MCP server can register "bash") wins by construction: the
+// exact lookup succeeds and the hint path is never reached.
+var toolAliasHints = map[string]string{
+	"bash":              "bash_exec",
+	"run_command":       "bash_exec",
+	"shell":             "bash_exec",
+	"rg":                "ripgrep",
+	"grep":              "ripgrep",
+	"list_final_result": "read_final_result",
 }
 
 // catalogScopeKey carries the effective tool catalog of the current run.

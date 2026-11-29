@@ -169,7 +169,7 @@ func TestOpenAIProvider_ConvertChatResponseMessage_ReverseMapsToolCallNames(t *t
 			{ID: "call-3", Type: "function", Function: oai.ChatCompletionMessageToolCallFunction{Name: "hallucinated_tool", Arguments: "{}"}},
 		},
 	}
-	got := p.convertChatResponseMessage(msg, mapping)
+	got := p.convertChatResponseMessage(msg, mapping, "", "")
 	if len(got.ToolCalls) != 3 {
 		t.Fatalf("tool calls = %d, want 3", len(got.ToolCalls))
 	}

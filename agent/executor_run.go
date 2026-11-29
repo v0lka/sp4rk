@@ -41,11 +41,15 @@ type runState struct {
 	wrapUpNudgeAttempted      bool
 	reactiveCompactAttempted  bool
 	preCompactionNudgeEmitted bool
-	pendingVerifyEdit         bool // a successful file edit awaits verify-on-edit (debounce flag)
-	nearServerLimitLatched    bool // rising-edge latch for the context_near_server_limit diagnostic
-	unlimitedSteps            bool
-	effectiveMaxSteps         int
-	finishResult              *ExecutorResult
+	// truncationParseHintEmitted latches the one-shot truncation→parse-error
+	// remedy within a single response: several failed calls must not each
+	// append the hint. Reset at every processToolCalls entry (per response).
+	truncationParseHintEmitted bool
+	pendingVerifyEdit          bool // a successful file edit awaits verify-on-edit (debounce flag)
+	nearServerLimitLatched     bool // rising-edge latch for the context_near_server_limit diagnostic
+	unlimitedSteps             bool
+	effectiveMaxSteps          int
+	finishResult               *ExecutorResult
 	// pendingFinishAnswer holds the answer of the most recent guard-passed
 	// finish whose only interception was checklist hygiene (Enf-1/Enf-2):
 	// the model declared completion, the finish guard approved it, and the
@@ -1014,6 +1018,9 @@ func (e *Executor) processToolCalls(ctx context.Context, resp *llm.ChatResponse,
 
 	state.finishResult = nil
 	state.circuitBreakerTriggered = false
+	// The truncation→parse-error remedy is one-shot per response: a fresh
+	// response starts with a clean latch (see processSingleToolCall).
+	state.truncationParseHintEmitted = false
 
 	for callIdx, action := range toolCalls {
 		result, act, err := e.processSingleToolCall(ctx, action, callIdx, toolCalls, resp, thought, state, cw)
@@ -1280,6 +1287,18 @@ func (e *Executor) processSingleToolCall(
 	}
 	// --- End validation error tracker ---
 
+	// Truncation parse-failure capture: a response that hit the
+	// output-token limit can be cut off mid-tool-call, leaving the
+	// arguments' JSON truncated — the registry reports exactly that as a
+	// parse-error invalid_call (tools.ParseInputError renders the
+	// parseInputErrorPrefix prefix). The prefix is checked here, BEFORE the
+	// truncation pipeline may rewrite the observation; the remedy itself is
+	// appended after ToolResult emission below (LLM context only).
+	truncParseHintDue := resp.TruncatedByTokenLimit &&
+		result.IsError &&
+		result.ErrorKind == tools.ToolErrorInvalidCall &&
+		strings.HasPrefix(observation, parseInputErrorPrefix)
+
 	// Stage 1 + 2: truncation, caching, token budget (shared helper).
 	// Pass the EFFECTIVE input (post-HITL modification): the cache entry's
 	// file-backed metadata (FilePath/FileBacked) and display args must
@@ -1307,6 +1326,17 @@ func (e *Executor) processSingleToolCall(
 	// failed, "" for an unclassified error or a success) plus the result's
 	// image blocks when it returned any (screenshots, rendered previews).
 	emitToolResultFull(e.emitter, state.stepNum, callIdx, len(observation), observation, result.IsError, result.ErrorKind, result.Images)
+
+	// Truncation parse-failure remedy: appended AFTER ToolResult emission
+	// intentionally — the emitted event stays clean, only the LLM-bound
+	// observation is enriched (same pattern as the pre-compaction nudge
+	// below). At most one per response even with several failed calls
+	// (truncationParseHintEmitted latch, reset per response in
+	// processToolCalls).
+	if truncParseHintDue && !state.truncationParseHintEmitted {
+		state.truncationParseHintEmitted = true
+		observation += "\n\n" + truncationParseHint
+	}
 
 	// Pre-compaction nudge: warn LLM when context pressure enters danger zone.
 	// NOTE: The nudge is appended AFTER ToolResult emission intentionally — it is

@@ -901,7 +901,7 @@ func (p *AnthropicProvider) parseResponse(resp anthropic.MessagesResponse, rawBo
 
 	message.ThinkingBlocks = thinkingBlocks
 
-	finalizeToolCallArguments(p.log(), p.name, message.ToolCalls)
+	finalizeToolCallArguments(p.log(), p.name, string(resp.StopReason), string(resp.Model), message.ToolCalls)
 
 	// Degenerate response guard: the SDK succeeded (no error) but the response
 	// carries neither text content nor tool calls. A well-formed Anthropic
@@ -926,6 +926,11 @@ func (p *AnthropicProvider) parseResponse(resp anthropic.MessagesResponse, rawBo
 		Message:    message,
 		Reasoning:  reasoning,
 		StopReason: string(resp.StopReason),
+		// The raw max_tokens stop reason is the output-token truncation
+		// signal; the Anthropic Messages API reports it as-is (this
+		// converter applies no tool_use override), so the flag mirrors the
+		// stop reason here.
+		TruncatedByTokenLimit: resp.StopReason == anthropic.MessagesStopReasonMaxTokens,
 		Usage: TokenUsage{
 			// input_tokens counts only the tokens after the last cache
 			// breakpoint; the cached prefix arrives separately as

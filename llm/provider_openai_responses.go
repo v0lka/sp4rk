@@ -128,7 +128,7 @@ func responsesAPICompletion(ctx context.Context, client *oai.Client, providerNam
 	if err != nil {
 		return nil, err
 	}
-	finalizeToolCallArguments(logger, providerName, converted.Message.ToolCalls)
+	finalizeToolCallArguments(logger, providerName, responsesWireFinish(resp), req.Model, converted.Message.ToolCalls)
 	return converted, nil
 }
 
@@ -268,7 +268,7 @@ func responsesAPICompletionStream(ctx context.Context, client *oai.Client, provi
 		return nil, err
 	}
 	applyStreamedOutputFallback(converted, textBuf.String(), refusalBuf.String(), reasoningBuf.String(), doneItems, mapping)
-	finalizeToolCallArguments(logger, providerName, converted.Message.ToolCalls)
+	finalizeToolCallArguments(logger, providerName, responsesWireFinish(terminal), req.Model, converted.Message.ToolCalls)
 	return converted, nil
 }
 
@@ -582,6 +582,32 @@ func convertToResponsesTools(tools []ToolDefinition, mapping *toolNameMapping) [
 	return result
 }
 
+// responsesTruncatedByTokenLimit reports whether a Responses API response
+// ended generation because the output-token limit was reached (status
+// incomplete with incomplete_details.reason "max_output_tokens"). This is the
+// raw wire signal BEFORE mapResponsesStopReason's function_call override
+// applies, so it stays truthful when tool calls force the tool_use stop
+// reason.
+func responsesTruncatedByTokenLimit(resp *responses.Response) bool {
+	return resp.Status == responses.ResponseStatusIncomplete &&
+		resp.IncompleteDetails.Reason == "max_output_tokens"
+}
+
+// responsesWireFinish renders a Responses API response's terminal status for
+// diagnostics logging: the raw status spelling ("completed", "incomplete",
+// "failed", "cancelled"), with the incomplete reason in parentheses when
+// present — e.g. "incomplete(max_output_tokens)". Empty for a nil response.
+func responsesWireFinish(resp *responses.Response) string {
+	if resp == nil {
+		return ""
+	}
+	status := string(resp.Status)
+	if resp.Status == responses.ResponseStatusIncomplete && resp.IncompleteDetails.Reason != "" {
+		return status + "(" + resp.IncompleteDetails.Reason + ")"
+	}
+	return status
+}
+
 // mapResponsesStopReason maps a Responses API response to a standard stop reason.
 func mapResponsesStopReason(resp *responses.Response) string {
 	// Check if output contains function calls
@@ -595,7 +621,7 @@ func mapResponsesStopReason(resp *responses.Response) string {
 	case responses.ResponseStatusCompleted:
 		return "end_turn"
 	case responses.ResponseStatusIncomplete:
-		if resp.IncompleteDetails.Reason == "max_output_tokens" {
+		if responsesTruncatedByTokenLimit(resp) {
 			return "max_tokens"
 		}
 		return "end_turn"
@@ -679,6 +705,12 @@ func convertResponsesResponse(resp *responses.Response, mapping *toolNameMapping
 	result := &ChatResponse{
 		Message:    message,
 		StopReason: stopReason,
+		// The raw incomplete/max_output_tokens status is the output-token
+		// truncation signal; when the output carries function calls the
+		// mapped stop reason above is forced to tool_use, so this field is
+		// the only place the truncation survives (set from the raw wire
+		// signal, not from the overridden stop reason).
+		TruncatedByTokenLimit: responsesTruncatedByTokenLimit(resp),
 		Usage: TokenUsage{
 			InputTokens:  int(resp.Usage.InputTokens),
 			OutputTokens: int(resp.Usage.OutputTokens),
@@ -824,6 +856,10 @@ func applyStreamedOutputFallback(converted *ChatResponse, text, refusal, reasoni
 
 	// A merged function call means the model asked for a tool; mirror
 	// mapResponsesStopReason's precedence (any function_call ⇒ tool_use).
+	// TruncatedByTokenLimit is intentionally left untouched: it was set from
+	// the terminal response's raw incomplete/max_output_tokens status BEFORE
+	// this override, so a response truncated mid-tool-call keeps the
+	// truncation signal even though StopReason reads tool_use.
 	if len(converted.Message.ToolCalls) > 0 {
 		converted.StopReason = "tool_use"
 	}

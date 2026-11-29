@@ -297,8 +297,19 @@ func googleCompletion(ctx context.Context, cfg googleCompletionConfig, req ChatR
 	if err != nil {
 		return nil, err
 	}
-	finalizeToolCallArguments(cfg.Logger, providerName, converted.Message.ToolCalls)
+	finalizeToolCallArguments(cfg.Logger, providerName, googleWireFinishReason(&genResp), req.Model, converted.Message.ToolCalls)
 	return converted, nil
+}
+
+// googleWireFinishReason extracts the first candidate's raw finishReason for
+// diagnostics logging ("" when the response carries no candidates). Raw wire
+// spelling — STOP, MAX_TOKENS, SAFETY — NOT the mapped stop reason, so the
+// tool-call sanitation log keeps the provider's own truncation tell.
+func googleWireFinishReason(resp *googleGenerateResponse) string {
+	if resp == nil || len(resp.Candidates) == 0 {
+		return ""
+	}
+	return resp.Candidates[0].FinishReason
 }
 
 // buildGoogleRequest converts a ChatRequest to the Google generateContent body.
@@ -706,7 +717,13 @@ func parseGoogleResponse(model string, resp *googleGenerateResponse, rawBody []b
 		Message:    msg,
 		Reasoning:  msg.ReasoningContent,
 		StopReason: mapGoogleFinishReason(candidate.FinishReason, hasToolCalls),
-		Usage:      usage,
+		// The raw MAX_TOKENS finishReason is the output-token truncation
+		// signal; mapGoogleFinishReason forces tool_use when the candidate
+		// carries function calls, so this field is the only place the
+		// truncation survives (read from the raw wire signal, not from the
+		// overridden stop reason).
+		TruncatedByTokenLimit: candidate.FinishReason == "MAX_TOKENS",
+		Usage:                 usage,
 	}, nil
 }
 

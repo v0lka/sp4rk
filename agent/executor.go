@@ -456,6 +456,24 @@ const (
 		"for example, break large file writes into multiple smaller operations, use read_file " +
 		"with line ranges instead of reading entire files, or reduce the content size."
 
+	// truncationParseHint is the bounded one-shot remedy appended to a
+	// parse-error invalid_call observation when the response that carried
+	// the call was truncated by the output-token limit: the arguments were
+	// most likely cut off mid-JSON, so repeating them verbatim would fail
+	// the same way. Fixed text (no interpolation); appended AFTER the
+	// ToolResult emission so only the LLM-bound observation carries it —
+	// see processSingleToolCall.
+	truncationParseHint = "[System] Your previous response hit the output-token limit and was cut off, " +
+		"so this call's arguments arrived truncated and could not be parsed as valid JSON. " +
+		"Do NOT repeat the same arguments. Re-issue this call with a substantially smaller payload " +
+		"(shorter content, fewer items) or split the work across several smaller tool calls."
+
+	// parseInputErrorPrefix is the documented prefix of tools.ParseInputError
+	// (tools/tool.go): the observation shape that distinguishes a JSON parse
+	// failure from every other invalid_call rejection (schema rejections
+	// render as `input for "TOOL" is invalid...` instead).
+	parseInputErrorPrefix = "failed to parse input:"
+
 	parseErrorNudgeFmt = "[System] This tool has now failed to parse input %d times in a row. " +
 		"The arguments you are generating are malformed.\n" +
 		"Parse error: %s\n" +
