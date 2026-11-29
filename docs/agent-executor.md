@@ -131,7 +131,7 @@ The loop terminates on any of these paths:
 - **Host-designated stop tool** — a successful call to a `SetStopTools` tool ends the run with `Finished: true`, the tool's observation as `Output`, and the model's final text as `Summary`.
 - **Implicit text-only finish** — no tool calls and the model stopped on its own: `Finished: true`, `Output` = the model's text (see [FinishTool](#finishtool)).
 - **Cooperative pause** — the pause checker trips: `Run` returns `ErrPaused` alongside a result with `Finished: false` and the resumable trajectory.
-- **Budget exhaustion** — `stepNum` exceeds the step limit and `OnStepLimit` grants no more steps: `Finished: false`, `Output` empty.
+- **Budget exhaustion** — `stepNum` exceeds the step limit and `OnStepLimit` grants no more steps: `Finished: false`, `Output` empty. One exception: when a checklist-gate-intercepted `finish` left a recorded guard-passed answer whose guard and mutation preconditions still hold at the boundary, the deny (or an `OnStepLimit` callback failure) completes the run gracefully instead — `Finished: true`, the recorded answer as `Output`, and the checklist auto-closed (sp4rk ADR-014, "Graceful completion at the budget boundary"; the full contract lives in the executor spec, § Checklist gate).
 - **Circuit-breaker / syntax abort** — a breaker threshold is crossed, or the model repeatedly prints tool-call syntax as text: `Finished: false` with a short `Aborted: …` message in `Output`.
 - **Fatal error** — LLM failure, cancellation, or a tool-call timeout: `Run` returns a `nil` result and a non-nil error.
 
@@ -297,6 +297,8 @@ Finish-time sub-gates (each one nudge attempt before finish is accepted):
 
 - **Missing-checklist** — a non-trivial step (more than `checklistTrivialThreshold`, 2, productive calls) that never called `update_checklist` successfully → a nudge is injected and the call retried.
 - **Unchecked-items** — the last successful checklist still has unchecked items → a nudge is injected and the call retried.
+
+Both sub-gates stand down when a retry no longer fits the budget: they fire only while `stepNum` is below `effectiveMaxSteps` (or steps are unlimited), so finishing on the step the current budget ends on is accepted directly. An accepted finish auto-closes the remaining unchecked items through the `update_checklist` host seam, and a budget deny at the step-limit boundary completes the run gracefully with the recorded answer of an intercepted finish — re-validated against the finish guard and the mutation gate at the boundary (sp4rk ADR-014, "Graceful completion at the budget boundary"; the full contract is the executor spec's § Checklist gate).
 
 Proactive mid-step nudges (run after tool execution, before compaction):
 

@@ -13,7 +13,7 @@
 | Prompt-injection defense, untrusted-content wrapping          | [architecture/security-model.md](architecture/security-model.md)                |
 | Orchestration overview (Conductor pipeline)                   | [domains/orchestration/README.md](domains/orchestration/README.md)              |
 | Conductor (runs a task end-to-end)                            | [domains/orchestration/conductor.md](domains/orchestration/conductor.md)        |
-| ReAct loop, circuit breakers, step limits                     | [domains/orchestration/executor.md](domains/orchestration/executor.md)          |
+| ReAct loop, circuit breakers, step limits                     | [domains/orchestration/executor.md](domains/orchestration/executor.md), [decisions/014-graceful-completion-at-budget-boundary.md](decisions/014-graceful-completion-at-budget-boundary.md) |
 | Request classification, domain/complexity                     | [domains/orchestration/router.md](domains/orchestration/router.md)              |
 | Plan generation, DAG, replan                                  | [domains/orchestration/planner.md](domains/orchestration/planner.md)            |
 | Failure analysis, retry/replan/abort                          | [domains/orchestration/reflector.md](domains/orchestration/reflector.md)        |
@@ -179,3 +179,4 @@ See [META.md](META.md) for document templates, naming rules, and update protocol
 - [011-runtime-hardware-cpu-degradation.md](decisions/011-runtime-hardware-cpu-degradation.md) - One-shot auto hardware→CPU degradation after consecutive inference failures
 - [012-per-request-provider-override.md](decisions/012-per-request-provider-override.md) - Per-request provider override on ChatRequest
 - [013-anthropic-prompt-caching-thinking-carriage.md](decisions/013-anthropic-prompt-caching-thinking-carriage.md) - Anthropic cache-control breakpoints and thinking-block carriage on llm.Message
+- [014-graceful-completion-at-budget-boundary.md](decisions/014-graceful-completion-at-budget-boundary.md) - Graceful completion at the step-limit budget boundary (salvage of a guard-passed intercepted finish)

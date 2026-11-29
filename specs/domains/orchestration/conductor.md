@@ -137,7 +137,7 @@ The pass covers only the start of the run: the Executor's threshold-driven react
 ## Error Handling
 
 - **LLM/tool fatal error**: the executor returns a non-nil error; `Run` returns it unchanged alongside a non-nil `*ExecutionResult` with best-effort output and `Status == ExecutionStatusFailed`.
-- **Budget exhausted / circuit-breaker abort** (no error, `Finished == false`): mapped to `Status == ExecutionStatusPartial` (resumable).
+- **Budget exhausted / circuit-breaker abort** (no error, `Finished == false`): mapped to `Status == ExecutionStatusPartial` (resumable). Exception: when the budget ends at the step-limit boundary with a deny (or an `OnStepLimit` callback error) and a checklist-gate-intercepted finish left a recorded guard-passed answer (re-validated against the finish guard and the mutation gate at salvage time), the executor completes the run gracefully instead — `Finished == true` with that answer as the output — which maps to a normal successful status; see the executor spec's § Checklist gate ("Graceful completion at the deny boundary") and ADR-014.
 - **Context cancelled**: mapped to `ExecutionStatusCancelled` and propagated as an executor error.
 - **Cooperative pause**: `agent.ErrPaused` is returned for `errors.Is` inspection, while the non-nil `ExecutionResult` has `Status == ExecutionStatusPaused`, empty `Output`, and the resumable trajectory in `Steps`.
 - **Verification failure/timeout/infrastructure failure**: remains a `[verify_on_edit]` observation and does not change the execution status by itself.

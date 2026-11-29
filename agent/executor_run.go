@@ -46,12 +46,27 @@ type runState struct {
 	unlimitedSteps            bool
 	effectiveMaxSteps         int
 	finishResult              *ExecutorResult
-	stepStartTime             time.Time
-	circuitBreakerTriggered   bool
-	responseGroup             int64
-	checklistAvailable        bool
-	checklistStaleNudgeCount  int
-	assistantStreamed         bool // the current response's text was delivered live as AssistantChunk deltas
+	// pendingFinishAnswer holds the answer of the most recent guard-passed
+	// finish whose only interception was checklist hygiene (Enf-1/Enf-2):
+	// the model declared completion, the finish guard approved it, and the
+	// gate merely asked for a checklist retry it may not get steps for. If
+	// the budget then runs out at the step-limit boundary (deny, or an
+	// OnStepLimit callback error), this answer completes the run gracefully
+	// instead of a partial, empty-output result — see
+	// gracefulCompletionAtBoundary. A later finish-guard rejection clears
+	// it, so a superseded completion declaration can never salvage past
+	// the guard's preconditions; the salvage itself additionally re-checks
+	// the guard and the mutation precondition against the final state, so
+	// preconditions that change after the record (delegations launched by
+	// the nudged follow-up work, a still-unmet mutation requirement) cannot
+	// promote a gate-enforced failure to a success.
+	pendingFinishAnswer      string
+	stepStartTime            time.Time
+	circuitBreakerTriggered  bool
+	responseGroup            int64
+	checklistAvailable       bool
+	checklistStaleNudgeCount int
+	assistantStreamed        bool // the current response's text was delivered live as AssistantChunk deltas
 	// assistantStreamOpen/assistantStreamText mirror the Events consumer's
 	// open live stream: text deltas append to the builder and open the flag;
 	// a terminator (AssistantDone) closes it. A Run must never return with
@@ -76,7 +91,13 @@ func (e *Executor) handleStepLimitBoundary(ctx context.Context, state *runState,
 	// At the boundary: when we've just exceeded effectiveMaxSteps
 	resp, err := e.hitl.OnStepLimit(ctx, state.stepNum, state.effectiveMaxSteps, "")
 	if err != nil {
-		// Treat callback errors as deny - exit cleanly without propagating the error
+		// Treat callback errors as deny - exit cleanly without propagating
+		// the error. A recorded intercepted-finish answer completes the run
+		// gracefully first: the checklist retry the gate asked for no
+		// longer fits the budget, so the answer is better than a partial.
+		if e.gracefulCompletionAtBoundary(ctx, state) {
+			return actionReturn
+		}
 		state.finishResult = &ExecutorResult{
 			Output:   "",
 			Steps:    state.allSteps,
@@ -120,11 +141,92 @@ func (e *Executor) handleStepLimitBoundary(ctx context.Context, state *runState,
 		state.allSteps = append(state.allSteps, nudgeStep)
 		cw.AddStep(nudgeStep)
 	case StepLimitDeny:
+		// The host denied an extension: the checklist retry the gate asked
+		// for can no longer fit the budget, so a recorded intercepted-finish
+		// answer completes the run gracefully instead of a partial,
+		// empty-output result. Without a pending answer the deny stays a
+		// resumable checkpoint exactly as before.
+		if e.gracefulCompletionAtBoundary(ctx, state) {
+			return actionReturn
+		}
 		return actionBreak
 	default:
 		return actionBreak
 	}
 	return actionNone
+}
+
+// gracefulCompletionAtBoundary completes the run with the answer of an
+// earlier, guard-passed finish that was intercepted by a checklist gate
+// (Enf-1/Enf-2), when the step budget has now run out at the step-limit
+// boundary — the host denied an extension or the OnStepLimit callback
+// failed. The checklist retry the gate asked for can no longer fit the
+// budget, so the recorded answer ends the run as a successful completion
+// (Finished=true) instead of a partial, empty-output result: the model did
+// declare completion, the finish guard approved it, and the guard and
+// mutation preconditions still hold at salvage time (see below). The open
+// checklist items are closed by the same autocompleteChecklistAtFinish
+// helper the acceptance path uses, and a verification left pending by the
+// intercepted final response group is flushed into the output exactly as
+// an accepted finish would carry it. Returns true when the run was
+// completed gracefully; false leaves the caller's deny/abort behavior
+// unchanged — a deny without a salvageable answer stays a resumable
+// checkpoint.
+//
+// The record's approvals are valid at record time, not forever, so the
+// salvage re-checks both stateful preconditions against the final state:
+//
+//   - The finish guard runs again (e.g. the Conductor's pending-async-
+//     delegations join gate): the nudged follow-up work can launch async
+//     delegations after the intercept, and completing the run past the
+//     guard would abandon that background work under a success status. A
+//     guard rejection clears the record, mirroring the finish path.
+//   - The mutation precondition: the gate's one-shot nudge stops
+//     intercepting after its first attempt, which lets a later Enf record
+//     sit ahead of a still-unmet precondition — and the acceptance path
+//     would reject the very same finish as Finished=false with an abort
+//     reason. Salvaging past it would bypass the mutation gate, so the
+//     salvage refuses while mutationRequired is set and no successful
+//     mutating tool has executed. Once a mutation has executed,
+//     hasMutatingToolExecuted stays true for the rest of the run and the
+//     check is inert.
+//
+// Deliberately NOT applied at the circuit-breaker call sites of OnStepLimit
+// (truncation, parse errors, fruitless loops, …): those denials abort a run
+// whose model output is pathological, so salvaging an answer there would
+// dress up a failure as a success.
+func (e *Executor) gracefulCompletionAtBoundary(ctx context.Context, state *runState) bool {
+	answer := state.pendingFinishAnswer
+	if answer == "" {
+		return false
+	}
+	if e.mutationRequired && !e.hasMutatingToolExecuted(state) {
+		return false
+	}
+	if e.finishGuard != nil {
+		if guardErr := e.finishGuard(ctx); guardErr != nil {
+			state.pendingFinishAnswer = ""
+			return false
+		}
+	}
+	// Flush any verification left pending by the intercepted final response
+	// group (see flushPendingVerifyOnEdit): the salvage is a terminal return,
+	// so a verification dropped here is lost for good — the executor.md
+	// invariant flushes every pending run before a finish returns control.
+	if note := e.flushPendingVerifyOnEdit(ctx, state); note != "" {
+		answer += "\n\n" + note
+	}
+	state.pendingFinishAnswer = ""
+	e.emitter.ExecutorDiagnostic(state.stepNum, "graceful_completion_at_boundary", map[string]any{
+		"output_len": len(answer),
+	})
+	e.autocompleteChecklistAtFinish(ctx, state)
+	state.finishResult = &ExecutorResult{
+		Output:   answer,
+		Steps:    state.allSteps,
+		Finished: true,
+	}
+	return true
 }
 
 // contextServerLimitWarnFraction is the fraction of the model's advertised
@@ -457,6 +559,88 @@ func checklistItemsFromInput(input json.RawMessage) []TodoItem {
 		return nil
 	}
 	return ParseTodoItems(params.TodoList)
+}
+
+// checklistStepIDFromInput parses the optional step_id field from an
+// update_checklist tool-call JSON input — the same resolution the tool
+// itself applies (explicit input step_id first, execution-context fallback),
+// so the auto-close writes its close to the step the checklist was actually
+// persisted under rather than assuming the context's step. Returns "" when
+// the input carries no explicit step id.
+func checklistStepIDFromInput(input json.RawMessage) string {
+	var params struct {
+		StepID string `json:"step_id"`
+	}
+	if err := json.Unmarshal(input, &params); err != nil {
+		return ""
+	}
+	return params.StepID
+}
+
+// autocompleteChecklistAtFinish closes any unchecked items of the last
+// checklist when finish is accepted with items still open — either because
+// the Enf-2 nudge stood down on the budget edge, or because the model
+// ignored the nudge and its second finish was accepted. It mirrors Enf-2's
+// notion of "the last checklist" (the most recent successful update_checklist
+// call) and rebuilds the full item list from that call's input; when the
+// input cannot be parsed there is no full list to re-emit and the auto-close
+// is skipped rather than partially applied, leaving a failed update_checklist
+// call untouched. The close goes through the same StepTodoUpdateFunc seam the
+// update_checklist tool uses — the callback emits the live StepTodoUpdate
+// event and replaces the persisted row, so a reload reproduces the
+// all-checked terminal state. The target step ID resolves exactly like the
+// tool: the located call's explicit step_id input when present, else the
+// execution-context step ID (empty for a plan-less Conductor checklist), so
+// a divergent explicit id cannot leave the dirty row behind while the close
+// lands on a parallel one. A
+// nil callback (no host seam installed) is a no-op. The close runs only while
+// the checklist gate is enabled: it exists to finish what a gate nudge
+// demanded or stood down on, and a disabled gate never sanctions this
+// host-visible rewrite of open items.
+func (e *Executor) autocompleteChecklistAtFinish(ctx context.Context, state *runState) {
+	if !e.checklistGateEnabled {
+		return
+	}
+	unchecked := e.lastChecklistUnchecked(state)
+	if unchecked <= 0 {
+		return
+	}
+	updateFn := StepTodoUpdateFuncFromContext(ctx)
+	if updateFn == nil {
+		return
+	}
+	var items []TodoItem
+	capturedStepID := ""
+	for i := len(state.allSteps) - 1; i >= 0; i-- {
+		s := state.allSteps[i]
+		if s.Action.Name != "update_checklist" || s.IsError || s.Observation == "" {
+			continue
+		}
+		items = checklistItemsFromInput(s.Action.Input)
+		capturedStepID = checklistStepIDFromInput(s.Action.Input)
+		break
+	}
+	if len(items) == 0 {
+		return
+	}
+	// Target resolution mirrors the update_checklist tool exactly: the
+	// located call's explicit step_id input when present, else the execution
+	// context's step ID — so the close lands on the step the checklist was
+	// actually persisted under, never on a parallel row.
+	target := capturedStepID
+	if target == "" {
+		target = StepIDFromContext(ctx)
+	}
+	closed := make([]TodoItem, len(items))
+	for i, item := range items {
+		item.Checked = true
+		closed[i] = item
+	}
+	updateFn(target, closed)
+	e.emitter.ExecutorDiagnostic(state.stepNum, "checklist_autocompleted_at_finish", map[string]any{
+		"unchecked": unchecked,
+		"items":     len(items),
+	})
 }
 
 // checklistBatchingSuffix inspects the just-completed update_checklist call
@@ -1271,6 +1455,11 @@ func (e *Executor) handleFinishCall(
 			state.allSteps = append(state.allSteps, nudgeStep)
 			cw.AddStep(nudgeStep)
 			e.emitter.ExecutorDiagnostic(state.stepNum, "finish_guard_rejected", map[string]any{"reason": guardErr.Error()})
+			// A guard-rejected finish invalidates any earlier intercepted
+			// completion declaration: salvaging it at the budget boundary
+			// would end the run past the very precondition the guard just
+			// enforced (e.g. pending async delegations).
+			state.pendingFinishAnswer = ""
 			return actionBreak // retry — the guard rejection is a nudge, not an error
 		}
 	}
@@ -1318,11 +1507,23 @@ func (e *Executor) handleFinishCall(
 		return actionBreak // retry — LLM should now make changes or justify
 	}
 
+	// Budget edge: both checklist gates below nudge by injecting a retry,
+	// and a retry costs a step. They stand down on the step the current
+	// budget ends on (stepNum == effectiveMaxSteps — after an AllowOnce
+	// grant that step is itself the granted one; AllowMore-granted steps
+	// below the new budget keep the gates active), so finishing with a
+	// missing or dirty checklist cannot spend budget the run no longer has;
+	// finish is accepted directly and open checklist items are auto-closed
+	// in the acceptance path below. With unlimited steps a retry always
+	// fits, so the gates stay active.
+	budgetAllowsChecklistNudge := state.unlimitedSteps || state.stepNum < state.effectiveMaxSteps
+
 	// Checklist gate (Enf-1): a non-trivial step must have at least one
 	// update_checklist call. Trivial steps (≤ checklistTrivialThreshold
 	// productive tool calls) are exempt. The gate is a soft nudge: after
 	// one attempt, finish is accepted regardless.
 	if e.checklistGateEnabled && state.checklistAvailable &&
+		budgetAllowsChecklistNudge &&
 		!e.hasChecklistUpdate(state) &&
 		e.countProductiveToolCalls(state) > checklistTrivialThreshold &&
 		!e.checklistMissingNudgeAttempted {
@@ -1348,12 +1549,19 @@ func (e *Executor) handleFinishCall(
 		e.emitter.ExecutorDiagnostic(state.stepNum, "checklist_gate_nudge", map[string]any{
 			"reason": "finish_without_checklist",
 		})
+		// The guard already approved this completion; record its answer so
+		// a budget deny at the boundary can complete the run with it
+		// instead of a partial, empty-output result.
+		state.pendingFinishAnswer = params.Answer
 		return actionBreak // retry — LLM should call update_checklist or justify
 	}
 
 	// Checklist gate (Enf-2): if the last checklist has unchecked items,
 	// nudge the agent to complete them or explicitly justify skipping.
+	// Stands down on the budget edge (see budgetAllowsChecklistNudge above);
+	// an accepted finish auto-closes the open items below instead.
 	if e.checklistGateEnabled && state.checklistAvailable &&
+		budgetAllowsChecklistNudge &&
 		!e.checklistUncheckedNudgeAttempted {
 		if unchecked := e.lastChecklistUnchecked(state); unchecked > 0 {
 			e.checklistUncheckedNudgeAttempted = true
@@ -1379,6 +1587,10 @@ func (e *Executor) handleFinishCall(
 				"reason":    "finish_with_unchecked_checklist",
 				"unchecked": unchecked,
 			})
+			// The guard already approved this completion; record its answer
+			// so a budget deny at the boundary can complete the run with it
+			// instead of a partial, empty-output result.
+			state.pendingFinishAnswer = params.Answer
 			return actionBreak // retry — LLM should complete or justify
 		}
 	}
@@ -1431,6 +1643,18 @@ func (e *Executor) handleFinishCall(
 		e.emitter.ExecutorDiagnostic(state.stepNum, "mutation_gate_rejected", map[string]any{
 			"reason": "finish_without_mutation_after_nudge",
 		})
+	}
+
+	// Auto-close: an accepted finish must not leave the last checklist
+	// dirty. When the Enf-2 nudge stood down on the budget edge (above), or
+	// the model ignored it and the second finish was accepted, close the
+	// open items here through the same StepTodoUpdateFunc seam the
+	// update_checklist tool uses — the callback emits the live event and
+	// replaces the persisted row, so a reload reproduces the terminal state.
+	// A step that did not genuinely finish (mutation-gate rejection →
+	// Finished=false) keeps its truthful unchecked items for the replan.
+	if finished {
+		e.autocompleteChecklistAtFinish(ctx, state)
 	}
 
 	state.finishResult = &ExecutorResult{
