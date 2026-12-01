@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/v0lka/sp4rk/agent"
+	"github.com/v0lka/sp4rk/strutil"
 	"github.com/v0lka/sp4rk/tools"
 )
 
@@ -64,6 +65,34 @@ type todoParseResult struct {
 	Items []agent.TodoItem
 	Valid bool
 	Error string
+}
+
+// checklistRejectExcerptMax caps the received-todo_list excerpt quoted in the
+// invalid-format rejection (rune-safe via strutil.TruncateUTF8), so the model
+// sees the bytes that actually arrived instead of re-guessing the shape of
+// its own input.
+const checklistRejectExcerptMax = 200
+
+// normalizeTodoListInput repairs the double-encoding pathology some models
+// exhibit: the checklist serialized as a JSON array of strings inside the
+// string parameter (todo_list: "[\"- [ ] a\", \"- [ ] b\"]") — a well-formed
+// call whose value can never validate as a checklist. When the trimmed input
+// parses as a JSON array of strings, the elements are joined back into the
+// intended multi-line checklist before validation; anything else — including
+// arrays with non-string elements and malformed JSON — is returned unchanged
+// and fails content validation with the received input quoted. A valid
+// checklist line always starts with "- ", never "[", so the prefix fast-path
+// cannot misfire on valid input.
+func normalizeTodoListInput(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if !strings.HasPrefix(trimmed, "[") {
+		return raw
+	}
+	var elems []string
+	if err := json.Unmarshal([]byte(trimmed), &elems); err != nil {
+		return raw
+	}
+	return strings.Join(elems, "\n")
 }
 
 // parseAndValidateTodoList parses a Markdown checklist with strict validation.
@@ -126,9 +155,19 @@ func (t *UpdateChecklistTool) Execute(ctx context.Context, input json.RawMessage
 		return tools.ParseInputError(err)
 	}
 
-	result := parseAndValidateTodoList(params.TodoList)
+	result := parseAndValidateTodoList(normalizeTodoListInput(params.TodoList))
 	if !result.Valid {
-		return tools.InvalidCallResult("Invalid checklist format. %s.\n\nCorrect format example:\n- [ ] Analyze existing code\n- [ ] Implement core logic\n- [ ] Add tests\n\nRules:\n- Each line must start with '- [ ] ' or '- [x] ' (ASCII only)\n- No nested/indented lists\n- No Unicode checkboxes\n- At least one item required", result.Error), nil
+		// Quote what the model actually SENT (not the normalized text): the
+		// rejection must let the model diff its own arguments against the
+		// required shape — the pathological double-encoded cases are
+		// invisible without seeing the received bytes.
+		excerpt := strings.TrimSpace(params.TodoList)
+		if excerpt == "" {
+			excerpt = "(empty)"
+		} else {
+			excerpt = strutil.TruncateUTF8(excerpt, checklistRejectExcerptMax)
+		}
+		return tools.InvalidCallResult("Invalid checklist format. %s.\n\nReceived todo_list (truncated to ~%d chars): %q\n\nCorrect format example:\n- [ ] Analyze existing code\n- [ ] Implement core logic\n- [ ] Add tests\n\nRules:\n- Each line must start with '- [ ] ' or '- [x] ' (ASCII only)\n- No nested/indented lists\n- No Unicode checkboxes\n- At least one item required", result.Error, checklistRejectExcerptMax, excerpt), nil
 	}
 
 	stepID := params.StepID

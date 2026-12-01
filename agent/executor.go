@@ -487,6 +487,25 @@ const (
 		"example of a valid call. Rebuild the call to match that schema exactly — required parameters present, " +
 		"correct names, correct JSON types, no invented parameters — or use a different tool."
 
+	// contractRejectNudgeFmt is appended to a builtin-level invalid_call
+	// observation — an ErrorKind=invalid_call result that is neither a parse
+	// failure nor a schema-validation rejection, i.e. a builtin's own
+	// argument contract rejecting the input (update_checklist's format
+	// validation, edit_file's old_string mismatch). The two shapes above own
+	// their rejection classes; every consecutive rejection of this remaining
+	// class previously produced no escalating hint at all — the model saw
+	// the same rejection text repeatedly with no escalation and no quote of
+	// what actually arrived. Mirrors the parse-error nudge: escalating
+	// count, the tool's own rejection text and the raw arguments as sent,
+	// both rune-bounded. Appended per failing call (no latch), like the
+	// schema nudge.
+	contractRejectNudgeFmt = "[System] Tool '%s' has rejected your call arguments %d times in a row " +
+		"(invalid_call: the arguments are well-formed JSON but violate the tool's own input contract).\n" +
+		"The tool's rejection: %s\n" +
+		"Raw arguments as sent (truncated to ~%d chars): %s\n" +
+		"Fix every problem the rejection names before retrying, use a different tool, " +
+		"or call finish if the task cannot be completed."
+
 	executorFruitlessNudge = "[System] Your last %d tool calls returned empty or minimal results. Continuing to search with different parameters is unlikely to yield new information. Summarize what you have found so far and call the finish tool."
 
 	executorSameToolRepeatNudge = "[System] You have called '%s' %d times in a row with different arguments but consistently similar results. Varying arguments alone is not narrowing the results. Refine the formulation of your query to target different information, or use a different tool. If the information likely does not exist, summarize your findings and call the finish tool."
@@ -501,6 +520,12 @@ const (
 	parseErrorNudgeErrPrefix = 200
 	// parseErrorNudgeRawPrefix caps the raw model output quoted in the nudge.
 	parseErrorNudgeRawPrefix = 300
+	// contractRejectNudgeRejectionMax caps the tool's own rejection text
+	// quoted in the contract-rejection nudge.
+	contractRejectNudgeRejectionMax = 200
+	// contractRejectNudgeRawMax caps the raw arguments quoted in the
+	// contract-rejection nudge.
+	contractRejectNudgeRawMax = 300
 )
 
 // Executor runs the ReAct loop: Thought → Action → Observation.
@@ -573,6 +598,17 @@ type Executor struct {
 	// Parse error tracker: detect consecutive parse failures on the same tool
 	consecutiveParseErrorTool  string
 	consecutiveParseErrorCount int
+
+	// Contract-rejection tracker: detect consecutive builtin-level invalid_call
+	// rejections on the same tool — ErrorKind=invalid_call results that are
+	// neither parse failures nor schema-validation rejections, i.e. a
+	// builtin's own argument contract rejecting the input. Keyed per tool
+	// like parse errors: the failing contract belongs to one tool, and a
+	// model fixing tool A while failing tool B's contract is legitimate
+	// iteration, not one escalating streak. Legacy ErrorResult (ErrorKind "")
+	// is deliberately not counted — its class is unspecified.
+	consecutiveContractRejectTool  string
+	consecutiveContractRejectCount int
 
 	// Fruitless result tracker: detect consecutive minimal-result calls
 	consecutiveFruitlessCount int
@@ -1921,6 +1957,15 @@ func formatPreCompactionNudge(fillPercent float64, vulnerable []VulnerableOutput
 // isParseError checks if a tool result content indicates a JSON parse failure.
 func isParseError(content string) bool {
 	return strings.Contains(content, "failed to parse input")
+}
+
+// isToolNotFound reports whether an invalid_call observation is the lookup
+// failure (tools.ToolNotFoundResult renders `tool not found: NAME` as the
+// leading prefix). The contract-rejection tracker excludes it: naming an
+// absent tool is not an input-contract violation, and the namespaced-hint
+// machinery already owns that rejection's remedy.
+func isToolNotFound(content string) bool {
+	return strings.HasPrefix(content, "tool not found: ")
 }
 
 // isValidationError checks if a tool result content indicates a

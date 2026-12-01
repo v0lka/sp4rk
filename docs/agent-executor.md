@@ -320,6 +320,8 @@ type CircuitBreakerConfig struct {
 
     ValidationErrorAbortThreshold int
 
+    ContractRejectAbortThreshold int
+
     FruitlessNudgeThreshold int
     FruitlessAbortThreshold int
     FruitlessMaxResultLen   int
@@ -337,6 +339,7 @@ type CircuitBreakerConfig struct {
 | `TruncationAbortThreshold` | Consecutive `max_tokens`-truncated responses containing tool calls before abort. |
 | `ParseErrorAbortThreshold` | Consecutive parse errors on the same tool before abort. |
 | `ValidationErrorAbortThreshold` | Consecutive schema-validation rejections (registry pre-dispatch or batch pre-flight) before abort. Not keyed per tool — the measured failure ("cannot produce schema-valid input") is tool-agnostic. |
+| `ContractRejectAbortThreshold` | Consecutive builtin-level `invalid_call` rejections on the same tool that are neither parse errors, schema-validation rejections, nor tool-not-found lookups before abort — a builtin's own argument contract rejecting well-formed JSON (e.g. `update_checklist`'s format validation, `edit_file`'s old_string mismatch). Keyed per tool like parse errors. |
 | `FruitlessNudgeThreshold` | Consecutive minimal-result calls before a nudge. |
 | `FruitlessAbortThreshold` | Consecutive minimal-result calls before abort. |
 | `FruitlessMaxResultLen` | Result length at or below which a call is considered "fruitless". |
@@ -350,6 +353,7 @@ Use the SDK defaults unless you have a specific reason to tune:
 cfg := agent.DefaultCircuitBreakerConfig()
 // RepeatNudgeThreshold: 3, RepeatAbortThreshold: 5, TruncationAbortThreshold: 3,
 // ParseErrorAbortThreshold: 3, ValidationErrorAbortThreshold: 3,
+// ContractRejectAbortThreshold: 3,
 // FruitlessNudgeThreshold: 5, FruitlessAbortThreshold: 8,
 // FruitlessMaxResultLen: 48, SameToolRepeatNudgeThreshold: 8,
 // SameToolRepeatAbortThreshold: 12, SameToolResultSizeDelta: 128

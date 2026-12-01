@@ -76,6 +76,7 @@ const (
 	defaultTruncationAbortThreshold      = 3
 	defaultParseErrorAbortThreshold      = 3
 	defaultValidationErrorAbortThreshold = 3
+	defaultContractRejectAbortThreshold  = 3
 )
 
 // errPlanZeroSteps is the parse-loop error for a syntactically valid plan
@@ -502,6 +503,7 @@ func (p *Planner) planWithExploration(
 			TruncationAbortThreshold:      defaultTruncationAbortThreshold,
 			ParseErrorAbortThreshold:      defaultParseErrorAbortThreshold,
 			ValidationErrorAbortThreshold: defaultValidationErrorAbortThreshold,
+			ContractRejectAbortThreshold:  defaultContractRejectAbortThreshold,
 		}),
 	)
 	exec.SetReasoningEffort(p.Cfg.ReasoningEffort)

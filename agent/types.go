@@ -156,6 +156,15 @@ type CircuitBreakerConfig struct {
 	// input") is tool-agnostic.
 	ValidationErrorAbortThreshold int // consecutive schema-validation rejections before abort
 
+	// Builtin contract-rejection detector: catches consecutive invalid_call
+	// results on the same tool that are neither parse errors nor
+	// schema-validation rejections — a builtin's own argument contract
+	// rejecting the input (update_checklist's format validation, edit_file's
+	// old_string mismatch). Keyed per tool like parse errors: the failing
+	// contract belongs to one tool, and interleaved failures of DIFFERENT
+	// tools are separate streaks, not one escalating loop.
+	ContractRejectAbortThreshold int // consecutive contract rejections on the same tool before abort
+
 	// Fruitless result detector: catches consecutive minimal-result calls
 	FruitlessNudgeThreshold int // consecutive minimal-result calls before nudge (default: 4)
 	FruitlessAbortThreshold int // consecutive minimal-result calls before abort (default: 6)

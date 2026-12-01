@@ -17,6 +17,7 @@ func DefaultCircuitBreakerConfig() CircuitBreakerConfig {
 		TruncationAbortThreshold:      3,
 		ParseErrorAbortThreshold:      3,
 		ValidationErrorAbortThreshold: 3,
+		ContractRejectAbortThreshold:  3,
 		FruitlessNudgeThreshold:       5,
 		FruitlessAbortThreshold:       8,
 		FruitlessMaxResultLen:         48,
