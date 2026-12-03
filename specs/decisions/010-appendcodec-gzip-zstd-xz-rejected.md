@@ -186,6 +186,6 @@ is recorded here so the rejection is not re-litigated by accident; the
 
 ## Related
 
-- [`safeio`](../../safeio/) — `OpenFileNoFollow` (link-safe, non-blocking
+- [`safeio`](https://github.com/v0lka/fl1nt/tree/main/safeio/) — `OpenFileNoFollow` (link-safe, non-blocking
   opens with fstat-verified regularity) used by both `DetectMagic` and
   `OpenAppend`.

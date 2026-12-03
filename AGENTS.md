@@ -4,7 +4,7 @@ Guidance for coding agents working on **sp4rk** — a standalone Go framework fo
 
 ## Specifications
 
-Formal design specifications live in [`specs/`](specs/) (architecture, domains, contracts, decisions — see [`specs/INDEX.md`](specs/INDEX.md)). Prose guides with runnable examples live in [`docs/`](docs/). Before making structural changes, read the relevant reference:
+Formal design specifications live in [`specs/`](specs/) (architecture, domains, contracts, decisions — see [`specs/INDEX.md`](specs/INDEX.md)). Prose guides with runnable examples live in [`docs/`](docs/). **Spec split (release window №3, c0wrk [ADR-140 §8](https://github.com/v0lka/c0wrk/blob/main/specs/decisions/140-fl1nt-extraction.md)):** the primitive domains (llm-providers, oneshot, tool-system incl. builtins/mcp-gateway/websearch, memory, skills, agents, prompt-building, security, safeio, pathutil, sysproc, strutil, appendcodec, ignore, and the tools/llm-providers contracts, plus the descended llmbudget/llmtls/proxy trio) are documented **canonically in the [fl1nt spec system](https://github.com/v0lka/fl1nt/blob/main/specs/INDEX.md)** — the sp4rk copies carry **Moved to fl1nt** banners linking each canonical file. The engine domains (orchestration, framework, embedding, agent-execution contract, architecture) remain canonical here for external consumers. Before making structural changes, read the relevant reference:
 
 - [Architecture spec](specs/architecture/layers.md) / [Architecture guide](docs/architecture.md) — layered design and package layout.
 - [Agent executor spec](specs/domains/orchestration/executor.md) / [guide](docs/agent-executor.md) — the ReAct execution loop.
@@ -20,6 +20,8 @@ Formal design specifications live in [`specs/`](specs/) (architecture, domains, 
 - **This is an SDK, not an application.** Every exported method, struct, interface, constant, and function is part of the public API consumed by downstream host applications — *even when it is only referenced from tests within this repo*. An exported symbol with no non-test call site inside sp4rk is **not** dead code: tests here stand in for real consumers, and the absence of a production call site is expected and normal. When reviewing, do **not** flag "exported X is only used in tests" as unreachable/dead code, and do not suggest un-exporting or removing such symbols on that basis alone. (Genuinely unused symbols are still caught by `go vet` / `unused`, which exclude test references appropriately.)
 
 ### Package map
+
+> **Extraction note (c0wrk [ADR-140](https://github.com/v0lka/c0wrk/blob/main/specs/decisions/140-fl1nt-extraction.md)):** the primitive rows below (`…/llm`, `…/oneshot`, `…/tools*`, `…/prompt`, `…/skills`, `…/agents`, `…/memory`, `…/security`, `…/safeio`, `…/appendcodec`, `…/pathutil`, `…/strutil`, `…/ignore`, `…/sysproc`) are **historical import spellings — the packages live in the [fl1nt](https://github.com/v0lka/fl1nt) module now** (`github.com/v0lka/fl1nt/…`; judge prompts at `fl1nt/tools/judgeprompts`); sp4rk requires the published fl1nt module and its root/engine API surfaces those types directly, so a `github.com/v0lka/sp4rk/<primitive>` package no longer exists. The engine rows (`sp4rk` root, `…/agent*`, `…/orchestration`, `…/planner`, `…/embedding`) are sp4rk's own.
 
 | Package | Purpose |
 | --- | --- |

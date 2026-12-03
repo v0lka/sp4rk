@@ -1,5 +1,7 @@
 # Specs Index
 
+> **Spec split (release window №3, c0wrk [ADR-140 §8](https://github.com/v0lka/c0wrk/blob/main/specs/decisions/140-fl1nt-extraction.md)):** the primitive domains — safeio, pathutil, sysproc, strutil, appendcodec, ignore, security, prompt-building, llm-providers, oneshot, memory, skills, agents, the tool system (incl. builtins, mcp-gateway, websearch), the tools/llm-providers contracts, and the descended transport trio (llmbudget, llmtls, proxy) — are documented **canonically in the [fl1nt spec system](https://github.com/v0lka/fl1nt/blob/main/specs/INDEX.md)**; the sp4rk copies below are retained as pointers and historical origin, each carrying a **Moved to fl1nt** banner linking its canonical file. The engine domains — orchestration (conductor/executor/router/planner/reflector/subagents), framework, embedding, the agent-execution contract, and the architecture layer — remain canonical in this set for sp4rk.s external consumers.
+
 ## Navigation by Task
 
 | If your task involves...                                       | Read these specs                                                                |
@@ -132,38 +134,38 @@ See [META.md](META.md) for document templates, naming rules, and update protocol
 
 ### domains/tool-system/
 
-- [README.md](domains/tool-system/README.md) - Tool registry, execution pipeline, and pre-dispatch input validation
-- [builtins.md](domains/tool-system/builtins.md) - Built-in tool catalog and extension guide
-- [mcp-gateway.md](domains/tool-system/mcp-gateway.md) - MCP server lifecycle and dynamic tools
-- [websearch.md](domains/tool-system/websearch.md) - Web search tool and provider backends (Brave, DuckDuckGo, Exa, SearXNG, Tavily)
+- [README.md](domains/tool-system/README.md) - Tool registry, execution pipeline, and pre-dispatch input validation — **moved to fl1nt; canonical spec there**
+- [builtins.md](domains/tool-system/builtins.md) - Built-in tool catalog and extension guide — **moved to fl1nt; canonical spec there**
+- [mcp-gateway.md](domains/tool-system/mcp-gateway.md) - MCP server lifecycle and dynamic tools — **moved to fl1nt; canonical spec there**
+- [websearch.md](domains/tool-system/websearch.md) - Web search tool and provider backends (Brave, DuckDuckGo, Exa, SearXNG, Tavily) — **moved to fl1nt; canonical spec there**
 
 ### domains/memory/
 
-- [README.md](domains/memory/README.md) - Context management overview
-- [compaction.md](domains/memory/compaction.md) - Compaction strategies and thresholds
+- [README.md](domains/memory/README.md) - Context management overview — **moved to fl1nt; canonical spec there**
+- [compaction.md](domains/memory/compaction.md) - Compaction strategies and thresholds — **moved to fl1nt; canonical spec there**
 - [blackboard.md](domains/memory/blackboard.md) - Shared task state, facts, checkpoints
 
 ### domains/ (single-file)
 
 - [framework.md](domains/framework.md) - Framework, Config, and the fluent NewF/RunF/TaskF builders (root-package lifecycle, defaults, budgets)
-- [llm-providers.md](domains/llm-providers.md) - Provider abstraction, router, model registry, token counting
-- [oneshot.md](domains/oneshot.md) - One-shot structured-output LLM client: the Do loop, failure policies, parser toolkit, call-site catalog
-- [skills.md](domains/skills.md) - Skill system, activation, resource access
-- [agents.md](domains/agents.md) - Subagent Profiles (AGENT.md discovery, parsing, management)
-- [prompt-building.md](domains/prompt-building.md) - Prompt builder and system-prompt composition
+- [llm-providers.md](domains/llm-providers.md) - Provider abstraction, router, model registry, token counting — **moved to fl1nt; canonical spec there**
+- [oneshot.md](domains/oneshot.md) - One-shot structured-output LLM client: the Do loop, failure policies, parser toolkit, call-site catalog — **moved to fl1nt; canonical spec there**
+- [skills.md](domains/skills.md) - Skill system, activation, resource access — **moved to fl1nt; canonical spec there**
+- [agents.md](domains/agents.md) - Subagent Profiles (AGENT.md discovery, parsing, management) — **moved to fl1nt; canonical spec there**
+- [prompt-building.md](domains/prompt-building.md) - Prompt builder and system-prompt composition — **moved to fl1nt; canonical spec there**
 - [embedding.md](domains/embedding.md) - Embeddings, chunking, ONNX runtime
-- [safeio.md](domains/safeio.md) - Safe file-read/write primitives (regular-files-only reads, size caps, atomic publish)
-- [appendcodec.md](domains/appendcodec.md) - Append-safe compressed logging codecs (gzip/zstd; xz rejected), magic sniffing, exclusive locks, shared-stream joins
-- [ignore.md](domains/ignore.md) - Multi-root .gitignore/.aiignore resolver behind glob and ripgrep filtering
-- [pathutil.md](domains/pathutil.md) - Filesystem-path algorithms (symlink-aware containment, component splitting, case-insensitive probing)
-- [sysproc.md](domains/sysproc.md) - Child-process containment (console suppression, process groups, tree kill, Job Objects)
-- [strutil.md](domains/strutil.md) - UTF-8-safe string helpers (truncation, invisible content)
+- [safeio.md](domains/safeio.md) - Safe file-read/write primitives (regular-files-only reads, size caps, atomic publish) — **moved to fl1nt; canonical spec there**
+- [appendcodec.md](domains/appendcodec.md) - Append-safe compressed logging codecs (gzip/zstd; xz rejected), magic sniffing, exclusive locks, shared-stream joins — **moved to fl1nt; canonical spec there**
+- [ignore.md](domains/ignore.md) - Multi-root .gitignore/.aiignore resolver behind glob and ripgrep filtering — **moved to fl1nt; canonical spec there**
+- [pathutil.md](domains/pathutil.md) - Filesystem-path algorithms (symlink-aware containment, component splitting, case-insensitive probing) — **moved to fl1nt; canonical spec there**
+- [sysproc.md](domains/sysproc.md) - Child-process containment (console suppression, process groups, tree kill, Job Objects) — **moved to fl1nt; canonical spec there**
+- [strutil.md](domains/strutil.md) - UTF-8-safe string helpers (truncation, invisible content) — **moved to fl1nt; canonical spec there**
 
 ### contracts/
 
 - [agent-execution.md](contracts/agent-execution.md) - What an embedding application provides (events, confirmations, HITL)
-- [llm-providers.md](contracts/llm-providers.md) - LLM provider interface contract
-- [tools.md](contracts/tools.md) - Tool and ToolJudger interface contract
+- [llm-providers.md](contracts/llm-providers.md) - LLM provider interface contract — **moved to fl1nt; canonical spec there**
+- [tools.md](contracts/tools.md) - Tool and ToolJudger interface contract — **moved to fl1nt; canonical spec there**
 
 ### decisions/
 
