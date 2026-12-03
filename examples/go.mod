@@ -2,7 +2,10 @@ module sp4rk-examples
 
 go 1.27.4
 
-require github.com/v0lka/sp4rk v0.0.0-00010101000000-000000000000
+require (
+	github.com/v0lka/fl1nt v0.0.0-20261203095615-5bf930bed210
+	github.com/v0lka/sp4rk v0.18.1-0.20261203095910-1407b8b15b61
+)
 
 require (
 	codeberg.org/readeck/go-readability/v2 v2.1.2 // indirect
