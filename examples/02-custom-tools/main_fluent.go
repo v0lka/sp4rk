@@ -16,8 +16,8 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/v0lka/fl1nt/tools"
 	"github.com/v0lka/sp4rk"
-	"github.com/v0lka/sp4rk/tools"
 )
 
 func run() error {

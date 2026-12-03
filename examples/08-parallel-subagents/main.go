@@ -24,11 +24,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/v0lka/fl1nt/llm"
+	"github.com/v0lka/fl1nt/tools"
+	"github.com/v0lka/fl1nt/tools/builtins"
 	"github.com/v0lka/sp4rk"
 	"github.com/v0lka/sp4rk/agent"
-	"github.com/v0lka/sp4rk/llm"
-	"github.com/v0lka/sp4rk/tools"
-	"github.com/v0lka/sp4rk/tools/builtins"
 )
 
 // taskSpec describes one independent unit of parallel work.

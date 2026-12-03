@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/v0lka/sp4rk/llm"
+	"github.com/v0lka/fl1nt/llm"
 )
 
 // streamingInnerCaller is an LLMCaller that invokes the request's DeltaSink

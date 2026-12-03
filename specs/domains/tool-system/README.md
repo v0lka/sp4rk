@@ -1,5 +1,7 @@
 # Tool System
 
+> **Moved to fl1nt**: the implementation this document describes lives in the [fl1nt](https://github.com/v0lka/fl1nt) module (package `github.com/v0lka/fl1nt/tools`) since the fl1nt-extraction release window №1 (c0wrk ADR-140); sp4rk requires the published module and keeps only a temporary source-compatibility bridge for the historical spellings. This spec is retained as a pointer; the full transfer to fl1nt's spec system is Phase 5 (Ф5).
+
 ## Purpose
 
 Provides the tool abstraction for the agent: a single `Tool` interface, a thread-safe `ToolRegistry`, the execution pipeline with fail-closed policy enforcement, and metadata for the planner/executor to reason about available tools without holding live references. Tools are the agent's interface to the outside world (filesystem, shell, web, external MCP servers). Host applications extend the SDK by registering built-in tools, custom tools, and MCP-proxied tools into the registry.

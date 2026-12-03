@@ -1,5 +1,7 @@
 # Ignore Resolver
 
+> **Moved to fl1nt**: the implementation this document describes lives in the [fl1nt](https://github.com/v0lka/fl1nt) module (package `github.com/v0lka/fl1nt/ignore`) since the fl1nt-extraction release window №1 (c0wrk ADR-140); sp4rk requires the published module and keeps only a temporary source-compatibility bridge for the historical spellings. This spec is retained as a pointer; the full transfer to fl1nt's spec system is Phase 5 (Ф5).
+
 ## Role
 
 Multi-root `.gitignore`/`.aiignore` resolution: each root is walked once to collect and compile every nested ignore file into doublestar globs, and ignore queries are answered by whichever root contains the path. A pure algorithmic building block — hidden-dotfile and binary-file filtering stay caller-side concerns layered on top.

@@ -1,5 +1,7 @@
 # Contract: Tool System
 
+> **Moved to fl1nt**: the implementation this document describes lives in the [fl1nt](https://github.com/v0lka/fl1nt) module (package `github.com/v0lka/fl1nt/tools`) since the fl1nt-extraction release window №1 (c0wrk ADR-140); sp4rk requires the published module and keeps only a temporary source-compatibility bridge for the historical spellings. This spec is retained as a pointer; the full transfer to fl1nt's spec system is Phase 5 (Ф5).
+
 > This contract documents the public tool interface an embedding application implements and consumes to give an agent capabilities. It is the boundary between the generic tool layer (`github.com/v0lka/sp4rk/tools`) and the host application that registers tools, enforces policy, and wires in human-in-the-loop confirmation.
 
 ## Boundary Rule

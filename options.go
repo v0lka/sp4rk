@@ -4,10 +4,10 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/v0lka/fl1nt/llm"
+	"github.com/v0lka/fl1nt/tools"
+	"github.com/v0lka/fl1nt/tools/mcp"
 	"github.com/v0lka/sp4rk/agent"
-	"github.com/v0lka/sp4rk/llm"
-	"github.com/v0lka/sp4rk/tools"
-	"github.com/v0lka/sp4rk/tools/mcp"
 )
 
 // options holds the accumulated configuration for a [Framework] built via [NewF].

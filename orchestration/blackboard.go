@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/v0lka/fl1nt/strutil"
 	"github.com/v0lka/sp4rk/agent"
-	"github.com/v0lka/sp4rk/strutil"
 )
 
 // compile-time check

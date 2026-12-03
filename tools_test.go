@@ -3,7 +3,7 @@ package sp4rk
 import (
 	"testing"
 
-	"github.com/v0lka/sp4rk/tools"
+	"github.com/v0lka/fl1nt/tools"
 )
 
 // toolNames extracts the Name() of each tool for assertion.

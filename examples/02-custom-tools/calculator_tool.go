@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/v0lka/sp4rk/tools"
+	"github.com/v0lka/fl1nt/tools"
 )
 
 // CalculatorTool evaluates simple arithmetic expressions.

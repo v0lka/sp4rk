@@ -1,5 +1,7 @@
 # Safe File I/O
 
+> **Moved to fl1nt**: the implementation this document describes lives in the [fl1nt](https://github.com/v0lka/fl1nt) module (package `github.com/v0lka/fl1nt/safeio`) since the fl1nt-extraction release window №1 (c0wrk ADR-140); sp4rk requires the published module and keeps only a temporary source-compatibility bridge for the historical spellings. This spec is retained as a pointer; the full transfer to fl1nt's spec system is Phase 5 (Ф5).
+
 ## Purpose
 
 Hardened, non-blocking filesystem I/O primitives: every open of a fixed, user- or workspace-controlled path is confirmed to be a regular file before — or while — it is used, so a FIFO, socket, or device planted at a path is refused instead of hanging the caller inside `open(2)`. The package also provides atomic file publication and real-directory creation that refuse symlink redirection where a real directory was required. It is consumed by the `skills` and `agents` discovery scanners, the `ignore` resolver, the `appendcodec` append-log codecs, and the `tools/builtins` file tools; the orchestration step-dump tracker consumes it indirectly, through `appendcodec.OpenAppend`'s `OpenFileNoFollow`-backed opens.

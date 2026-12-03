@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/v0lka/fl1nt/tools"
+	"github.com/v0lka/fl1nt/tools/mcp"
 	"github.com/v0lka/sp4rk/agent"
-	"github.com/v0lka/sp4rk/tools"
-	"github.com/v0lka/sp4rk/tools/mcp"
 )
 
 // TestBuilderReturnsSameInstance verifies that every builder setter returns the

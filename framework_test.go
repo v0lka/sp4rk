@@ -3,8 +3,8 @@ package sp4rk
 import (
 	"testing"
 
-	"github.com/v0lka/sp4rk/llm"
-	"github.com/v0lka/sp4rk/tools/mcp"
+	"github.com/v0lka/fl1nt/llm"
+	"github.com/v0lka/fl1nt/tools/mcp"
 )
 
 // registryNames returns the set of registered tool names.

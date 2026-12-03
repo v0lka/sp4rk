@@ -1,6 +1,6 @@
 package main
 
-import "github.com/v0lka/sp4rk/strutil"
+import "github.com/v0lka/fl1nt/strutil"
 
 // truncate shortens a string to maxLen bytes. The cut is UTF-8-safe
 // (delegates to strutil.TruncateUTF8, which appends "…" when truncated).

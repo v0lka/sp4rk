@@ -1,6 +1,6 @@
 package sp4rk
 
-import "github.com/v0lka/sp4rk/tools/mcp"
+import "github.com/v0lka/fl1nt/tools/mcp"
 
 // MCPStdio returns an [mcp.ServerEntry] for a stdio-based MCP server (a local
 // process launched via command + args). Pass the result to [WithMCPServer].

@@ -1,6 +1,6 @@
 package sp4rk
 
-import "github.com/v0lka/sp4rk/llm"
+import "github.com/v0lka/fl1nt/llm"
 
 // Anthropic returns a [llm.ProviderEntry] for the Anthropic API with the given
 // API key and enabled models.

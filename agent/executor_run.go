@@ -9,9 +9,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/v0lka/sp4rk/llm"
-	"github.com/v0lka/sp4rk/strutil"
-	"github.com/v0lka/sp4rk/tools"
+	"github.com/v0lka/fl1nt/llm"
+	"github.com/v0lka/fl1nt/strutil"
+	"github.com/v0lka/fl1nt/tools"
 )
 
 // loopAction is a typed enum so helpers can signal control flow back to the main loop.
@@ -2662,7 +2662,7 @@ func (e *Executor) checkValidationErrors(
 	result tools.ToolResult,
 	state *runState,
 	cw ContextManager,
-) (string, loopAction, *ExecutorResult, error) {
+) (augmentedObservation string, nextAction loopAction, execResult *ExecutorResult, err error) {
 	if result.IsError && isValidationError(observation) {
 		e.consecutiveValidationErrorCount++
 
@@ -2744,7 +2744,7 @@ func (e *Executor) checkContractRejections(
 	result tools.ToolResult,
 	state *runState,
 	cw ContextManager,
-) (string, loopAction, *ExecutorResult, error) {
+) (augmentedObservation string, nextAction loopAction, execResult *ExecutorResult, err error) {
 	if result.IsError &&
 		result.ErrorKind == tools.ToolErrorInvalidCall &&
 		!isParseError(observation) &&
@@ -3109,7 +3109,7 @@ func (e *Executor) checkParseErrors(
 	result tools.ToolResult,
 	state *runState,
 	cw ContextManager,
-) (string, loopAction, *ExecutorResult, error) {
+) (augmentedObservation string, nextAction loopAction, execResult *ExecutorResult, err error) {
 	if result.IsError && isParseError(observation) {
 		if action.Name == e.consecutiveParseErrorTool {
 			e.consecutiveParseErrorCount++

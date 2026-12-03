@@ -7,9 +7,9 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/v0lka/fl1nt/llm"
+	"github.com/v0lka/fl1nt/tools"
 	"github.com/v0lka/sp4rk/agent"
-	"github.com/v0lka/sp4rk/llm"
-	"github.com/v0lka/sp4rk/tools"
 )
 
 // --- Fakes for PauseChecker / resume-with-nudge conductor tests ---

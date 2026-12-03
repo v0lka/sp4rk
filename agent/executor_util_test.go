@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/v0lka/sp4rk/tools"
+	"github.com/v0lka/fl1nt/tools"
 )
 
 // mockToolExecutorMCP is a mock ToolExecutor that simulates MCP tools.

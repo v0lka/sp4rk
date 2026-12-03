@@ -12,9 +12,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/v0lka/sp4rk/pathutil"
-	"github.com/v0lka/sp4rk/security"
-	"github.com/v0lka/sp4rk/tools"
+	"github.com/v0lka/fl1nt/pathutil"
+	"github.com/v0lka/fl1nt/security"
+	"github.com/v0lka/fl1nt/tools"
 )
 
 // ─── (a) Untrusted-source tool ──────────────────────────────────────────────
@@ -162,20 +162,15 @@ func runSecurityDemos() {
 		json.RawMessage(fmt.Sprintf(`{"path":%q,"line":"ok"}`, filepath.Join(workspace, "app.log"))))
 	fmt.Printf("  in-workspace     -> %q (isError=%v)\n", inRes.Content, inRes.IsError)
 
-	// ── (c) Central strict judge fail-safe ──
-	// JudgeStrict is the LLM-backed gate a host can use when a confirmation
-	// request may be auto-resolved. A missing provider never degrades to ALLOW:
-	// it deterministically requires manual confirmation without making a
-	// network call. Supplying a provider makes every request receive a fresh,
-	// context-aware evaluation (strict mode deliberately has no verdict cache).
-	fmt.Println("\n═══════ (c) Central strict judge fail-safe ═══════")
-	strictJudge := tools.NewToolJudge(nil, nil, 0, nil)
-	verdict, reason, err := strictJudge.JudgeStrict(ctx, tools.StrictJudgeRequest{
-		ToolName:    "append_log",
-		Input:       json.RawMessage(`{"path":"/etc/passwd","line":"blocked"}`),
-		TaskContext: "Append one diagnostic line inside the workspace",
-		ToolSource:  "core",
-	})
-	fmt.Printf("  provider unavailable -> verdict=%v reason=%q err=%v\n", verdict, reason, err)
+	// ── (c) Central strict judge — host territory ──
+	// The LLM-backed strict judge (JudgeStrict) is session-pinned host
+	// material (ADR-028: it rides the session's own router), so it lives in
+	// the host application, not in the tools SDK. A host wires its own judge
+	// and consults it when a confirmation request may be auto-resolved; a
+	// missing provider must never degrade to ALLOW there. The SDK surface
+	// this example shows — per-tool ToolJudger, capability-group policies,
+	// and the ConfirmFunc funnel — is everything the registry itself
+	// enforces.
+	fmt.Println("\n═══════ (c) Central strict judge — host-owned (see ADR-028) ═══════")
 	fmt.Println()
 }

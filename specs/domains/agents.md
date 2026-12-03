@@ -1,5 +1,7 @@
 # Subagent Profiles
 
+> **Moved to fl1nt**: the implementation this document describes lives in the [fl1nt](https://github.com/v0lka/fl1nt) module (package `github.com/v0lka/fl1nt/agents`) since the fl1nt-extraction release window №1 (c0wrk ADR-140); sp4rk requires the published module and keeps only a temporary source-compatibility bridge for the historical spellings. This spec is retained as a pointer; the full transfer to fl1nt's spec system is Phase 5 (Ф5).
+
 ## Purpose
 
 Discovery, parsing, and management of **Subagent Profiles** — `AGENT.md` documents that declare specialized subagent personas and tool budgets. A Subagent Profile is to a delegated subagent what a [Skill](skills.md) is to an activated skill: a named, directory-scoped declaration whose YAML frontmatter carries metadata and whose markdown body is the agent's core directive (the system prompt applied when a subagent is launched under that profile). `AgentManager` discovers profiles from configured directories, parses them, and serves their metadata/bodies. The package is intentionally self-contained — stdlib + `yaml.v3` + `log/slog` plus the leaf `sp4rk/safeio` read-hardening helper, with no engine imports beyond that leaf — and mirrors the `skills` package's Manager/Parser design.

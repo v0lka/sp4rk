@@ -10,13 +10,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/v0lka/fl1nt/llm"
+	"github.com/v0lka/fl1nt/oneshot"
+	"github.com/v0lka/fl1nt/prompt"
+	"github.com/v0lka/fl1nt/security"
+	"github.com/v0lka/fl1nt/tools"
 	"github.com/v0lka/sp4rk/agent"
-	"github.com/v0lka/sp4rk/llm"
-	"github.com/v0lka/sp4rk/oneshot"
 	"github.com/v0lka/sp4rk/orchestration"
-	"github.com/v0lka/sp4rk/prompt"
-	"github.com/v0lka/sp4rk/security"
-	"github.com/v0lka/sp4rk/tools"
 )
 
 // compile-time check: Reflector implements orchestration.Reflector.

@@ -56,12 +56,12 @@ import (
 	"sync"
 	"time"
 
+	"github.com/v0lka/fl1nt/llm"
+	sdkmemory "github.com/v0lka/fl1nt/memory"
+	"github.com/v0lka/fl1nt/tools"
+	"github.com/v0lka/fl1nt/tools/mcp"
 	"github.com/v0lka/sp4rk/agent"
-	"github.com/v0lka/sp4rk/llm"
-	sdkmemory "github.com/v0lka/sp4rk/memory"
 	"github.com/v0lka/sp4rk/orchestration"
-	"github.com/v0lka/sp4rk/tools"
-	"github.com/v0lka/sp4rk/tools/mcp"
 )
 
 // Framework is the top-level entry point for building agent systems with sp4rk.

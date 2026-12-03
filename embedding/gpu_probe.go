@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/v0lka/sp4rk/sysproc"
+	"github.com/v0lka/fl1nt/sysproc"
 )
 
 // gpuProbeTimeout bounds a single nvidia-smi probe invocation. A healthy

@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/v0lka/sp4rk/tools"
+	"github.com/v0lka/fl1nt/tools"
 )
 
 // SubAgentTask bundles an agent with its task tools, context manager, and events.

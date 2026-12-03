@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/v0lka/sp4rk/agents"
+	"github.com/v0lka/fl1nt/agents"
 )
 
 func TestSeededAgentProfileUsesValidatedToolGroups(t *testing.T) {

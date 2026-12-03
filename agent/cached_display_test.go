@@ -2,7 +2,6 @@ package agent
 
 import (
 	"encoding/json"
-	"strings"
 	"testing"
 )
 
@@ -146,30 +145,5 @@ func TestResolveToolResultReadDisplay(t *testing.T) {
 	}
 	if input != `{"hash":"`+hash2+`"}` {
 		t.Errorf("display input = %q, want fragment args unchanged", input)
-	}
-}
-
-// --- Store input retention ---
-
-func TestToolResultCache_Store_RetainsCappedInput(t *testing.T) {
-	c := NewToolResultCache(0)
-
-	small := c.Store("read_file", "content-a", ToolCacheMeta{Input: `{"path":"/a.go"}`})
-	entry, ok := c.Get(small)
-	if !ok {
-		t.Fatal("entry not found")
-	}
-	if entry.Input != `{"path":"/a.go"}` {
-		t.Errorf("Input = %q, want retained", entry.Input)
-	}
-
-	oversized := strings.Repeat("x", maxCacheInputBytes+1)
-	large := c.Store("write_file", "content-b", ToolCacheMeta{Input: oversized})
-	entry2, ok := c.Get(large)
-	if !ok {
-		t.Fatal("entry not found")
-	}
-	if entry2.Input != "" {
-		t.Errorf("oversized Input must be dropped, got %d bytes", len(entry2.Input))
 	}
 }

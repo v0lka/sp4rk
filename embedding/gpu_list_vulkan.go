@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/v0lka/sp4rk/sysproc"
+	"github.com/v0lka/fl1nt/sysproc"
 )
 
 // intelPCIVendorID is the PCI SIG vendor ID of Intel Corporation. Vulkan

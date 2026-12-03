@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/v0lka/fl1nt/llm"
 	"github.com/v0lka/sp4rk/agent"
-	"github.com/v0lka/sp4rk/llm"
 )
 
 // newMutationTestFramework builds a Framework with the given Execution config

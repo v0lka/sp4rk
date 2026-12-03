@@ -1,5 +1,7 @@
 # One-Shot Service Client
 
+> **Moved to fl1nt**: the implementation this document describes lives in the [fl1nt](https://github.com/v0lka/fl1nt) module (package `github.com/v0lka/fl1nt/oneshot`) since the fl1nt-extraction release window №1 (c0wrk ADR-140); sp4rk requires the published module and keeps only a temporary source-compatibility bridge for the historical spellings. This spec is retained as a pointer; the full transfer to fl1nt's spec system is Phase 5 (Ф5).
+
 ## Purpose
 
 The `github.com/v0lka/sp4rk/oneshot` package is the engine's single client for one-shot, structured-output LLM calls: send a request, parse the response into a typed value, and when the response is unparseable re-ask the model with a corrective nudge instead of failing silently. Every engine component that makes a non-executor LLM call — request classification ([orchestration/router.md](orchestration/router.md)), plan generation ([orchestration/planner.md](orchestration/planner.md)), failure analysis ([orchestration/reflector.md](orchestration/reflector.md)), and the LLM judges ([../architecture/security-model.md](../architecture/security-model.md)) — issues its calls through this package, so the parse-repair policy, failure handling, and observability of structured calls are defined and tested in exactly one place.

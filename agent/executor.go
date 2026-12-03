@@ -14,9 +14,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/v0lka/sp4rk/llm"
-	"github.com/v0lka/sp4rk/strutil"
-	"github.com/v0lka/sp4rk/tools"
+	"github.com/v0lka/fl1nt/llm"
+	"github.com/v0lka/fl1nt/strutil"
+	"github.com/v0lka/fl1nt/tools"
 )
 
 const executorNudge = "[System] You have tools available that can help answer this request. Before finishing, try using relevant tools to discover the answer. Do NOT say you cannot determine something without first attempting to use your tools."
@@ -1569,40 +1569,6 @@ func (e *Executor) checkpointAsPause(ctx context.Context, state *runState) (*Exe
 	e.flushPendingVerifyOnEditAtCheckpoint(ctx, state)
 	return &ExecutorResult{Steps: state.allSteps, Finished: false}, ErrPaused
 }
-
-// ErrPaused is returned by Executor.Run when a cooperative pause signal trips
-// at a step boundary (or, since the tool-call watchdog, while a tool call is in
-// flight). It accompanies a non-nil *ExecutorResult whose Steps hold the
-// trajectory collected so far (including the last completed tool result);
-// Finished is false. Callers should errors.Is-check for ErrPaused to distinguish
-// a recoverable checkpoint from cancellation (context.Canceled) or a genuine
-// failure, and may resume the run via WithResumeSteps using the returned Steps.
-//
-// A cancellation that reaches the run while the pause signal is tripped also
-// surfaces as ErrPaused rather than context.Canceled: it is the pause
-// manifesting through an abandoned ancestor context (a host dismissed a
-// blocking tool on pause), and the run checkpoints cooperatively instead of
-// failing. See pauseManifestedAsCancel.
-var ErrPaused = errors.New("executor paused at step boundary")
-
-// ErrToolTimeout is returned by Executor.Run when a single tool call does not
-// complete within the per-call ceiling configured by SetToolCallTimeout /
-// WithToolCallTimeout. The dispatch sites wrap it with the tool name, so a
-// surfaced error reads `tool "name": tool call timed out`. The run returns
-// promptly with a nil result instead of blocking the ReAct loop indefinitely on
-// a stuck tool; the tool's derived call context is cancelled (a cooperative
-// request), so an uninterruptible tool may still keep running in its detached
-// goroutine beyond that.
-// errors.Is-check for ErrToolTimeout to distinguish it from cancellation or a
-// genuine tool failure.
-var ErrToolTimeout = errors.New("tool call timed out")
-
-// DefaultToolCallTimeout is the recommended per-tool-call ceiling: five
-// minutes. A zero value passed to SetToolCallTimeout / WithToolCallTimeout
-// DISABLES the timeout (the default executor behavior, fully backward
-// compatible). Callers that want the class-wide "no single tool call may block
-// the loop indefinitely" guarantee install this value (or a smaller one).
-const DefaultToolCallTimeout = 5 * time.Minute
 
 // Run executes the ReAct loop for the given task tools and context manager.
 // The caller is responsible for setting the task context (via tools.WithTaskContext)

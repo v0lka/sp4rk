@@ -1,5 +1,7 @@
 # String Utilities
 
+> **Moved to fl1nt**: the implementation this document describes lives in the [fl1nt](https://github.com/v0lka/fl1nt) module (package `github.com/v0lka/fl1nt/strutil`) since the fl1nt-extraction release window №1 (c0wrk ADR-140); sp4rk requires the published module and keeps only a temporary source-compatibility bridge for the historical spellings. This spec is retained as a pointer; the full transfer to fl1nt's spec system is Phase 5 (Ф5).
+
 ## Purpose
 
 Leaf string helpers shared across the engine: rune-safe truncation for display-facing text (step titles, tool-call previews, judge reasoning) and an invisible-character trim set for deciding whether LLM output carries visible content. The package is imported by `agent`, `llm`, `memory`, `orchestration`, `planner`, and `tools`, and imports nothing engine-internal.

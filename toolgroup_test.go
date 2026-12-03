@@ -4,12 +4,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/v0lka/fl1nt/agents"
+	"github.com/v0lka/fl1nt/skills"
+	"github.com/v0lka/fl1nt/tools"
+	"github.com/v0lka/fl1nt/tools/builtins"
+	"github.com/v0lka/fl1nt/tools/builtins/websearch"
 	"github.com/v0lka/sp4rk/agent"
-	"github.com/v0lka/sp4rk/agents"
-	"github.com/v0lka/sp4rk/skills"
-	"github.com/v0lka/sp4rk/tools"
-	"github.com/v0lka/sp4rk/tools/builtins"
-	"github.com/v0lka/sp4rk/tools/builtins/websearch"
 )
 
 // expectedToolGroups pins the capability-group taxonomy for every built-in

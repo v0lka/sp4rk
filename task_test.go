@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/v0lka/fl1nt/llm"
 	"github.com/v0lka/sp4rk/agent"
 	"github.com/v0lka/sp4rk/agent/reflector"
-	"github.com/v0lka/sp4rk/llm"
 	"github.com/v0lka/sp4rk/orchestration"
 	"github.com/v0lka/sp4rk/planner"
 )

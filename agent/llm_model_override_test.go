@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/v0lka/sp4rk/llm"
+	"github.com/v0lka/fl1nt/llm"
 )
 
 // TestNewModelOverrideCaller_EmptyModel_PassesThroughInner verifies that an

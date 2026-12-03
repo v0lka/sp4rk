@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/v0lka/sp4rk/appendcodec"
+	"github.com/v0lka/fl1nt/appendcodec"
 )
 
 // StepDumpOption customises the compression codec the tracker applies to its

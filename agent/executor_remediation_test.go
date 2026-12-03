@@ -12,8 +12,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/v0lka/sp4rk/llm"
-	"github.com/v0lka/sp4rk/tools"
+	"github.com/v0lka/fl1nt/llm"
+	"github.com/v0lka/fl1nt/tools"
 )
 
 // scenarioHITL is a test HITLHandler with per-tool deny and modify decisions.
@@ -30,7 +30,7 @@ func (h *scenarioHITL) OnToolCall(_ context.Context, toolName string, _ json.Raw
 	if modified, ok := h.modify[toolName]; ok {
 		return &HITLToolDecision{Allow: true, ModifiedInput: modified}, nil
 	}
-	d := allowDecisionSentinel
+	d := HITLToolDecision{Allow: true}
 	return &d, nil
 }
 

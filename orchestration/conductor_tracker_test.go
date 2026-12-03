@@ -5,10 +5,10 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/v0lka/fl1nt/llm"
+	sdkmemory "github.com/v0lka/fl1nt/memory"
+	"github.com/v0lka/fl1nt/tools"
 	"github.com/v0lka/sp4rk/agent"
-	"github.com/v0lka/sp4rk/llm"
-	sdkmemory "github.com/v0lka/sp4rk/memory"
-	"github.com/v0lka/sp4rk/tools"
 )
 
 // condUsageLLM is a minimal agent.LLMCaller returning a single canned finish

@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/v0lka/sp4rk/llm"
-	"github.com/v0lka/sp4rk/tools"
+	"github.com/v0lka/fl1nt/llm"
+	"github.com/v0lka/fl1nt/tools"
 )
 
 func TestRunSubAgent_Success(t *testing.T) {

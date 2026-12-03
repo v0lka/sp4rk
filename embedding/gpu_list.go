@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/v0lka/sp4rk/sysproc"
+	"github.com/v0lka/fl1nt/sysproc"
 )
 
 // GPUDevice describes one GPU reported by a driver stack, as offered to the

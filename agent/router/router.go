@@ -8,11 +8,11 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/v0lka/fl1nt/llm"
+	"github.com/v0lka/fl1nt/oneshot"
+	"github.com/v0lka/fl1nt/prompt"
+	"github.com/v0lka/fl1nt/tools"
 	"github.com/v0lka/sp4rk/agent"
-	"github.com/v0lka/sp4rk/llm"
-	"github.com/v0lka/sp4rk/oneshot"
-	"github.com/v0lka/sp4rk/prompt"
-	"github.com/v0lka/sp4rk/tools"
 )
 
 // ErrRoutingParse is returned when the routing decision JSON could not be

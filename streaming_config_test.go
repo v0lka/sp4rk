@@ -3,7 +3,7 @@ package sp4rk
 import (
 	"testing"
 
-	"github.com/v0lka/sp4rk/llm"
+	"github.com/v0lka/fl1nt/llm"
 )
 
 // TestFramework_Streaming_Fluent verifies the fluent Streaming(true) setter

@@ -1,5 +1,7 @@
 # Append-Safe Log Codecs
 
+> **Moved to fl1nt**: the implementation this document describes lives in the [fl1nt](https://github.com/v0lka/fl1nt) module (package `github.com/v0lka/fl1nt/appendcodec`) since the fl1nt-extraction release window №1 (c0wrk ADR-140); sp4rk requires the published module and keeps only a temporary source-compatibility bridge for the historical spellings. This spec is retained as a pointer; the full transfer to fl1nt's spec system is Phase 5 (Ф5).
+
 ## Role
 
 Append-safe compression codecs for rotation-style logs: `OpenAppend` returns an `io.WriteCloser` whose every completed `Write` is a decodable prefix of the file — visible to any concurrent reader and recoverable after a crash-before-Close — while appending onto an existing gzip/zstd stream as a valid multi-member / multi-frame continuation.

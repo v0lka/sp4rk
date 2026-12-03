@@ -1,5 +1,7 @@
 # Web Search (web_search)
 
+> **Moved to fl1nt**: the implementation this document describes lives in the [fl1nt](https://github.com/v0lka/fl1nt) module (package `github.com/v0lka/fl1nt/tools/builtins/websearch`) since the fl1nt-extraction release window №1 (c0wrk ADR-140); sp4rk requires the published module and keeps only a temporary source-compatibility bridge for the historical spellings. This spec is retained as a pointer; the full transfer to fl1nt's spec system is Phase 5 (Ф5).
+
 ## Role
 
 The `web_search` built-in tool and its provider abstraction: a pluggable `SearchProvider` interface with five shipped implementations (Brave, Tavily, Exa API providers; a self-hosted SearXNG JSON client; a best-effort DuckDuckGo HTML scraper) behind one hardened tool that returns normalized `{title, URL, snippet}` results.

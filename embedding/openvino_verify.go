@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/v0lka/sp4rk/sysproc"
+	"github.com/v0lka/fl1nt/sysproc"
 )
 
 // The OpenVINO counterpart of GPUInUse's nvidia-smi verification: an

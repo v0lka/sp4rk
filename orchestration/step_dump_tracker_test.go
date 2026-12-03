@@ -14,7 +14,7 @@ import (
 
 	"github.com/klauspost/compress/zstd"
 
-	"github.com/v0lka/sp4rk/appendcodec"
+	"github.com/v0lka/fl1nt/appendcodec"
 )
 
 func TestStepDumpTracker_OpenAndClose(t *testing.T) {

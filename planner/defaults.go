@@ -3,7 +3,7 @@ package planner
 import (
 	"context"
 
-	"github.com/v0lka/sp4rk/skills"
+	"github.com/v0lka/fl1nt/skills"
 )
 
 // DefaultConfig returns a Config with sensible defaults for standalone use,

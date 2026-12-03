@@ -10,8 +10,8 @@
 //	(b) Tool-safety — a mutating tool opts into PolicyAlwaysAllow and
 //	    implements tools.ToolJudger; the registry auto-escalates flagged calls
 //	    to a ConfirmFunc (fail-closed to DENY if none is configured).
-//	(c) Strict judge fail-safe — a missing LLM provider requires manual
-//	    confirmation without making a network request.
+//	(c) Strict judge — the LLM-backed gate is session-pinned host material
+//	    (ADR-028) and lives in the host, not the tools SDK.
 //
 // The deterministic demo (runSecurityDemos) needs NO API key and always shows
 // all three mechanisms. When ANTHROPIC_API_KEY is set, the short live agent
@@ -26,9 +26,9 @@ import (
 	"log"
 	"os"
 
+	"github.com/v0lka/fl1nt/llm"
 	"github.com/v0lka/sp4rk"
 	"github.com/v0lka/sp4rk/agent"
-	"github.com/v0lka/sp4rk/llm"
 )
 
 func run() error {

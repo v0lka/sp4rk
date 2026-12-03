@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/v0lka/sp4rk/llm"
-	"github.com/v0lka/sp4rk/tools"
+	"github.com/v0lka/fl1nt/llm"
+	"github.com/v0lka/fl1nt/tools"
 )
 
 // --- Mock LLMCaller ---
@@ -419,7 +419,7 @@ type testStepLimitAdapter struct {
 }
 
 func (a *testStepLimitAdapter) OnToolCall(_ context.Context, _ string, _ json.RawMessage) (*HITLToolDecision, error) {
-	d := allowDecisionSentinel
+	d := HITLToolDecision{Allow: true}
 	return &d, nil
 }
 

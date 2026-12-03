@@ -4,9 +4,9 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/v0lka/fl1nt/llm"
+	"github.com/v0lka/fl1nt/skills"
 	"github.com/v0lka/sp4rk/agent"
-	"github.com/v0lka/sp4rk/llm"
-	"github.com/v0lka/sp4rk/skills"
 )
 
 // Config holds all configuration for the Planner.
