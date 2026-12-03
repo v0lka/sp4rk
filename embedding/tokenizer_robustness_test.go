@@ -12,7 +12,7 @@ import (
 // normalization panic: ranging over a string yields U+FFFD for every undecodable
 // byte, and cleanText then removes U+FFFD, desynchronizing the library's
 // NormalizedString alignment bookkeeping (slice-bounds / nil-pointer inside
-// AddedVocabulary.splitWithIndices). c0wrk's vector indexer hits this when a file
+// AddedVocabulary.splitWithIndices). A host's vector indexer hits this when a file
 // in a legacy single-byte encoding (e.g. Windows-1251) or with corrupted bytes
 // passes the NUL-header binary sniff and its raw content reaches the tokenizer.
 //

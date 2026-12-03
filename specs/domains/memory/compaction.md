@@ -1,6 +1,6 @@
 # Compaction Strategies
 
-> **Moved to fl1nt**: the implementation this document describes lives in the [fl1nt](https://github.com/v0lka/fl1nt) module (package `github.com/v0lka/fl1nt/memory`) since the fl1nt-extraction release window №1 (c0wrk ADR-140); sp4rk requires the published module and keeps only a temporary source-compatibility bridge for the historical spellings. **The canonical spec lives in the fl1nt spec system** since release window №3 (c0wrk [ADR-140 §8](https://github.com/v0lka/c0wrk/blob/main/specs/decisions/140-fl1nt-extraction.md), the spec split): [fl1nt/specs/domains/memory/compaction.md](https://github.com/v0lka/fl1nt/blob/main/specs/domains/memory/compaction.md). This document is retained as the sp4rk-side pointer and historical origin.
+> **Moved to fl1nt**: the implementation this document describes lives in the [fl1nt](https://github.com/v0lka/fl1nt) module (package `github.com/v0lka/fl1nt/memory`) since the fl1nt-extraction release window №1; sp4rk requires the published module and keeps only a temporary source-compatibility bridge for the historical spellings. **The canonical spec lives in the fl1nt spec system** since release window №3 (the spec split): [fl1nt/specs/domains/memory/compaction.md](https://github.com/v0lka/fl1nt/blob/main/specs/domains/memory/compaction.md). This document is retained as the sp4rk-side pointer and historical origin.
 
 ## Role
 

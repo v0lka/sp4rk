@@ -113,7 +113,7 @@ type ExecutionResult struct {
 	// when the producing run ended on a host-designated stop tool rather than
 	// the inline finish tool; empty otherwise. Lets a host recover the turn's
 	// modeled output when Output holds only the stop tool's short confirmation
-	// (the c0wrk goal loop seeds the independent verifier from it).
+	// (a host goal loop can seed an independent verifier from it).
 	Summary      string          `json:"summary,omitempty"`
 	Steps        []agent.Step    `json:"-"`
 	Plan         *Plan           `json:"plan,omitempty"`

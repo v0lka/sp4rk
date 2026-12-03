@@ -28,6 +28,6 @@ examples/[0-9][0-9]-*/[0-9][0-9]-*
 # =============================================================================
 # go.work wires this module to a local checkout of github.com/v0lka/flowsh
 # during a cross-repo development cycle; the module still pins the published
-# flowsh commit in go.mod. Keep it untracked (see c0wrk ADR-031).
+# flowsh commit in go.mod. Keep it untracked.
 go.work
 go.work.sum

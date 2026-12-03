@@ -77,7 +77,7 @@ func TestRunSubAgent_WithEmitter(t *testing.T) {
 
 // TestRunSubAgent_CompleteCarriesFailureReason asserts the terminal
 // SubAgentComplete event carries the SAME failure reason as the returned
-// SubAgentResult.Error. Hosts (c0wrk) surface that reason in the subagent chat
+// SubAgentResult.Error. Hosts surface that reason in the subagent chat
 // block, so the two must agree.
 func TestRunSubAgent_CompleteCarriesFailureReason(t *testing.T) {
 	t.Run("llm error", func(t *testing.T) {

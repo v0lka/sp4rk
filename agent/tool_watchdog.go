@@ -39,8 +39,8 @@ type toolCallOutcome struct {
 //     (pauseManifestedAsCancel);
 //   - the cooperative pause checker tripping (polled every
 //     toolWatchdogInterval) — returning ErrPaused so the caller can emit a
-//     resumable checkpoint. c0wrk pause does NOT cancel ctx, so this poll is
-//     the only way a pause is observed while a tool is blocked;
+//     resumable checkpoint. The cooperative pause does NOT cancel ctx, so
+//     this poll is the only way a pause is observed while a tool is blocked;
 //   - e.toolCallTimeout elapsing — returning ErrToolTimeout. A zero timeout
 //     (the default) disables this arm, and tools named in
 //     e.toolCallTimeoutExempt are never bounded at all.

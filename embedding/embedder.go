@@ -755,7 +755,7 @@ func (e *Embedder) ExecutionProvider() string {
 // stuck inside a C call and will never return"; this query can. False on the
 // CPU provider (no dedicated thread exists to wedge — an inline call blocks
 // only its own goroutine), while idle between jobs, and for a non-positive
-// bound. The intended consumer contract (c0wrk's vector-index manager):
+// bound. The intended consumer contract (a host's vector-index manager):
 // consult Wedged for the honest diagnosis instead of inferring a wedge from
 // a streak of consecutive timeouts; keep the caller-side timeout bound
 // solely as the backstop that bounds the wait itself.

@@ -19,8 +19,8 @@ const pausedCheckpointOutput = "[paused checkpoint — no final output yet]"
 // sentinel. It matches the in-memory sentinel (errors.Is) plus the
 // string-reconstructed forms a persisting host produces on restore: the exact
 // sentinel message, or the sentinel as the TRAILING segment of a "%w"-style
-// wrap/prefix (e.g. "step 3: executor paused at step boundary") — c0wrk's
-// TaskPersistence/LoadTaskState rebuilds the error via errors.New(ErrorText).
+// wrap/prefix (e.g. "step 3: executor paused at step boundary") — a persisting
+// host's task-persistence layer rebuilds the error via errors.New(ErrorText).
 // The match is anchored to the END of the message, deliberately NOT an
 // arbitrary substring, so a genuinely failed step whose error text merely
 // mentions the sentence mid-way is never reclassified as a paused checkpoint.

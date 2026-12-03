@@ -89,7 +89,7 @@ const (
 	// or discrete GPUs, Intel CPUs, NPUs) via the OpenVINO execution provider
 	// plugin. Unlike CUDA the provider is not compiled into libonnxruntime:
 	// the plugin shared library (libonnxruntime_providers_openvino_plugin.so,
-	// from Intel's onnxruntime-ep-openvino distribution, which the c0wrk
+	// from Intel's onnxruntime-ep-openvino distribution, which the
 	// `make fetch-onnx-openvino` flavor installs) must sit beside LibraryPath
 	// and is registered through the V2 execution-provider API. Without the
 	// plugin an explicit openvino request is a hard error — the same

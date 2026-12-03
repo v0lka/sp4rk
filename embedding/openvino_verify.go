@@ -22,7 +22,7 @@ import (
 // The mechanism is device-level, and deliberately so: xpu-smi's per-process
 // attribution (`xpu-smi ps`) returns no process data on integrated Arc
 // GPUs, so the per-PID rule ADR-045 uses for CUDA has no Intel equivalent
-// on exactly the machines c0wrk targets. The device-level discriminator is
+// on exactly the machines this SDK targets. The device-level discriminator is
 // the compute-engine utilization counter (`compute_engine_utilization` in
 // `xpu-smi stats --device 0 -j` output): it reads 0 at idle — the desktop
 // compositor keeps the *render*/media engines busy, which pollutes the

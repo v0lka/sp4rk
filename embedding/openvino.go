@@ -21,15 +21,16 @@ import (
 // AppendExecutionProviderV2 (the string-based V1 append is compiled-in
 // providers only and ORT rejects it with the list of V2-capable names).
 //
-// Packaging contract (mirrors the CUDA flavor): the c0wrk installer
-// (`make fetch-onnx-openvino`) places the plugin and the OpenVINO/TBB runtime
+// Packaging contract (mirrors the CUDA flavor): the
+// `make fetch-onnx-openvino` packaging step places the plugin and the
+// OpenVINO/TBB runtime
 // libraries it needs (RUNPATH=$ORIGIN, so no LD_LIBRARY_PATH is involved)
 // beside the main ONNX Runtime library, which is where this file looks for
 // them. Verified live against the digest-pinned ORT 1.28.1 library and the
 // 1.8.0 plugin on an Arrow Lake-P iGPU: registration, enumeration and GPU
 // inference (B=8/S=512 in ~32 ms vs ~286 ms on OpenVINO's CPU device).
 const (
-	// openVINOPluginLibrary is the plugin shared library file the c0wrk
+	// openVINOPluginLibrary is the plugin shared library file the
 	// openvino flavor installs next to the main ONNX Runtime library. The
 	// flavor (and therefore this provider) is Linux-only today; on other
 	// platforms the file is simply never found and every openvino request

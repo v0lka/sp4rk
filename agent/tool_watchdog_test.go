@@ -149,8 +149,8 @@ func TestExecutor_Run_ToolCallWatchdog_PauseWhileToolBlocked(t *testing.T) {
 	// The checker only trips once the tool has actually started, so the
 	// step-boundary check (which runs BEFORE dispatch) cannot fire first —
 	// this proves the pause is observed mid-tool-call, not merely at a
-	// boundary. c0wrk pause does not cancel ctx, so this is the only path
-	// that can observe it while a tool is stuck.
+	// boundary. The cooperative pause does not cancel ctx, so this is the
+	// only path that can observe it while a tool is stuck.
 	var tripped atomic.Bool
 	exec.SetPauseChecker(func(context.Context) bool {
 		select {

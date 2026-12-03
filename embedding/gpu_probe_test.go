@@ -86,7 +86,7 @@ func TestParseComputeAppPIDs_Garbage(t *testing.T) {
 
 func TestParseComputeAppPIDs_ExtraColumns(t *testing.T) {
 	// Wider queries append columns after the pid; only the first field counts.
-	out := "1925, /usr/bin/Telegram, 512 MiB\n354075, /opt/c0wrk/c0wrk-desktop, 2048 MiB\n"
+	out := "1925, /usr/bin/Telegram, 512 MiB\n354075, /opt/example-app/example-app-desktop, 2048 MiB\n"
 	got := parseComputeAppPIDs(out)
 	want := []int{1925, 354075}
 	if len(got) != len(want) {

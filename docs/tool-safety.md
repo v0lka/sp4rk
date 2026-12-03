@@ -290,7 +290,7 @@ func ShellJudgeOutcome(ctx context.Context, toolName string) JudgeOutcome
 
 Canonical marks reasons a host must never auto-override (hosts keying deterministic policy off `JudgeReasonCode` treat C1–C5 as never-clearable; C6/C7 are an analyzer limitation and a flow the strict judge may clear, and C10's exec-scope signal is likewise clearable). The analyzer is process-global (KB loaded once behind a `sync.Once`) and safe for concurrent use; it never executes the analyzed command. Empty session roots disable the containment criteria C4/C9/C10.
 
-The engine deliberately does **not** ship blocklist patterns: the constructor-supplied regex list is host policy (c0wrk ships it empty and calls it the blocklist), and the structural criteria above are the dialect-aware floor. The judge prompts teach the digest semantics — `score.grade` is the inherent destructiveness of the command text (routine in-root `rm -rf build/` grades Critical — expected), `top`/`conservative` are analyzer limits, and nothing follows from the digest's absence.
+The engine deliberately does **not** ship blocklist patterns: the constructor-supplied regex list is host policy (hosts typically ship it empty and call it the blocklist), and the structural criteria above are the dialect-aware floor. The judge prompts teach the digest semantics — `score.grade` is the inherent destructiveness of the command text (routine in-root `rm -rf build/` grades Critical — expected), `top`/`conservative` are analyzer limits, and nothing follows from the digest's absence.
 
 ---
 
