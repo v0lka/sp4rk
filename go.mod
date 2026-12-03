@@ -6,7 +6,7 @@ require (
 	github.com/klauspost/compress v1.20.3
 	github.com/philippgille/chromem-go v0.7.0
 	github.com/sugarme/tokenizer v0.3.0
-	github.com/v0lka/fl1nt v0.0.0-20261203095615-5bf930bed210
+	github.com/v0lka/fl1nt v0.1.0
 	github.com/yalue/onnxruntime_go v1.29.0
 )
 
