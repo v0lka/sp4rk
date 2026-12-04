@@ -4,6 +4,8 @@
 
 Accepted
 
+> **Moved to fl1nt.** This decision shapes a primitive owned by the fl1nt module, so its canonical record now lives in the fl1nt decision log: [fl1nt ADR-015](https://github.com/v0lka/fl1nt/blob/main/specs/decisions/015-tool-result-image-channel.md). The text below is retained as the sp4rk-side historical origin; its file references resolve inside this repository. Do not extend or amend this copy — update the canonical record instead.
+
 ## Context
 
 Multimodal image input existed only on the TASK side of the conversation: a host could feed a multimodal task via `ConductorConfig.ContentBlocks` → `BlockTaskAware.SetTaskWithBlocks`, and the task user message carried `llm.Message.ContentBlocks` through the prompt build. Tools, however, could return text only — a `tools.ToolResult` carried `Content string`, so a screenshot tool (or any tool returning visual artifacts) had to describe its images in prose or drop them entirely. Hosts wanting a vision loop (screenshot → analyze → act) had no engine-supported path for the result half of the round trip.

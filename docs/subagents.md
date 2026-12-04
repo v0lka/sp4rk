@@ -7,7 +7,7 @@ import (
     "context"
 
     "github.com/v0lka/sp4rk/agent"
-    "github.com/v0lka/sp4rk/tools"
+    "github.com/v0lka/fl1nt/tools"
 )
 ```
 
@@ -154,7 +154,7 @@ Subagents emit sub-agent lifecycle events through the provided `Events` sink:
 
 `SubAgentComplete` with `success == false` has **four** distinct trigger paths, not one: a hard executor error (an LLM call or tool failed, or the context was cancelled); a run that never finished (step budget exhausted, circuit-breaker abort, mutation gate); the [tool-call-syntax defense guard](#defense-in-depth-detecttoolcallsyntaxincontent) — an otherwise-successful run whose `Output`/`Summary` leaks tool-call syntax is forced to `success = false` and gets `errMsg` `"model printed tool-call syntax as text instead of using tool_use blocks"`; and the [panic-recovery guard](#what-runsubagent-does) — a panic inside subagent execution is recovered, logged with a stack trace, and surfaced as `SubAgentComplete(stepID, false, …)` whose `errMsg` is `"subagent <stepID> panicked: <value>"`. On the normal completion path only a cooperative pause diverts to `SubAgentPaused`; the panic guard always reports a failure.
 
-If `emitter` is `nil`, `RunSubAgent` substitutes `NoopEvents`, so the events are silently dropped. See [Events](events.md#sub-agent-events) for the full method signatures.
+If `emitter` is `nil`, `RunSubAgent` substitutes `NoopEvents`, so the events are silently dropped. See [Events](https://github.com/v0lka/fl1nt/blob/main/docs/events.md#sub-agent-events) for the full method signatures.
 
 ## Defense-in-depth: DetectToolCallSyntaxInContent
 

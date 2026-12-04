@@ -4,6 +4,8 @@
 
 Accepted
 
+> **Split with fl1nt.** The transport-side half of this decision (the `ChatRequest.DeltaSink` field, `StreamDelta`, the router's `deltaGuard`, and the provider support matrix) shapes a primitive owned by the fl1nt module, so its canonical record lives in the fl1nt decision log: [fl1nt ADR-009](https://github.com/v0lka/fl1nt/blob/main/specs/decisions/009-opt-in-request-scoped-streaming.md). This copy remains canonical for the engine-side half it records — decision points 6 (the executor opt-in switch and event emission) and 7 (the `ExecutionConfig` → `ConductorConfig` → `WithStreaming` plumbing). Keep the two in sync; do not move the engine-side rules into the primitive record.
+
 ## Context
 
 sp4rk's LLM call path was strictly synchronous: `llm.Provider.ChatCompletion` returns a complete `*ChatResponse`, `agent.LLMCaller.Call` wraps it, and every consumer (the ReAct executor, the Conductor, `oneshot` service calls) assumed the full text arrived at once. Hosts that wanted a live-typing UX had no way to observe assistant text before the response completed, even though the underlying providers (OpenAI Chat Completions, Anthropic Messages) expose server-sent-event streaming and the `agent.Events` interface already carried the `AssistantChunk`/`AssistantDone` hooks.

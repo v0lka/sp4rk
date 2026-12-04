@@ -4,6 +4,8 @@
 
 Accepted
 
+> **Moved to fl1nt.** This decision shapes a primitive owned by the fl1nt module, so its canonical record now lives in the fl1nt decision log: [fl1nt ADR-012](https://github.com/v0lka/fl1nt/blob/main/specs/decisions/012-per-request-provider-override.md). The text below is retained as the sp4rk-side historical origin; its file references resolve inside this repository. Do not extend or amend this copy — update the canonical record instead.
+
 ## Context
 
 Subagent Profiles (see [../domains/agents.md](../domains/agents.md)) carry a `model:` frontmatter field, and the executor can already force a per-request model: the router fills `req.Model` only when empty, so a wrapper caller (`agent.NewModelOverrideCaller`) pins a model without touching global state. Provider routing had no equivalent per-request escape hatch: every call went to the router's active provider (`r.activeProvider`), switchable only globally via `SetModel`.

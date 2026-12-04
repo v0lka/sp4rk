@@ -4,6 +4,8 @@
 
 Accepted
 
+> **Moved to fl1nt.** This decision shapes a primitive owned by the fl1nt module, so its canonical record now lives in the fl1nt decision log: [fl1nt ADR-006](https://github.com/v0lka/fl1nt/blob/main/specs/decisions/006-symlink-walk-literal-paths-only.md). The text below is retained as the sp4rk-side historical origin; its file references resolve inside this repository. Do not extend or amend this copy — update the canonical record instead.
+
 ## Context
 
 `DetectSymlinksInToolInput` carried two responsibilities: symlink detection over extracted paths, and a `suspicious` flag raised for `bash_exec`/`posh_exec` commands containing variable expansions (`$var`, `$(cmd)`, backticks, `$env:...`, process substitution) that "may hide additional paths". Hosts escalated that flag as a hard `symlink_suspicious` reason through their confirmation funnels and strict LLM judges.

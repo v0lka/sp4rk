@@ -4,6 +4,8 @@
 
 Accepted
 
+> **Moved to fl1nt.** This decision shapes a primitive owned by the fl1nt module, so its canonical record now lives in the fl1nt decision log: [fl1nt ADR-010](https://github.com/v0lka/fl1nt/blob/main/specs/decisions/010-appendcodec-gzip-zstd-xz-rejected.md). The text below is retained as the sp4rk-side historical origin; its file references resolve inside this repository. Do not extend or amend this copy — update the canonical record instead.
+
 ## Context
 
 Rotation-style logs need to append compressed records to a file that stays

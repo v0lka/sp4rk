@@ -410,54 +410,11 @@ func ComputeFileHash(content []byte) string
 
 Returns the SHA-256 hex digest of the content, useful for change detection (re-embed only when a file's hash changes).
 
-## VectorSearchTool
+## Vector search tool
 
-`VectorSearchTool` is a built-in tool (registered under the name `semantic_search`) that searches the project codebase using hybrid (vector + BM25) similarity matching. It finds code by meaning and intent as well as by literal symbol/keyword match. The tool and its supporting types live in the `tools/builtins` package, not `embedding`:
+The `semantic_search` tool (`builtins.NewVectorSearchTool`) is the retrieval side of this subsystem. Its guide lives with the package it belongs to: [fl1nt/docs/tools.md — Vector search tool](https://github.com/v0lka/fl1nt/blob/main/docs/tools.md#vector-search-tool).
 
-```go
-import "github.com/v0lka/sp4rk/tools/builtins"
-```
-
-```go
-func NewVectorSearchTool(searchFunc VectorSearchFunc, waitFunc VectorSearchWaitFunc) *VectorSearchTool
-```
-
-- `searchFunc` performs the actual search (provided by the backend layer at wiring time).
-- `waitFunc` blocks until the vector index is ready (the embedder loads asynchronously; searches return empty results until ready).
-
-### Search modes
-
-| Mode | Description |
-| --- | --- |
-| `hybrid` (default) | Fuses vector and BM25 results via Reciprocal Rank Fusion. Auto-falls-back to `vector` when the lexical index is empty. |
-| `vector` | Embedding similarity only. |
-| `lexical` | BM25 only. |
-
-### Parameters
-
-| Parameter | Description |
-| --- | --- |
-| `query` | Natural language description of the code concept, functionality, or pattern. Tokens prefixed with `+` (e.g. `+MatcherFactory`) are treated as must-match substrings. |
-| `top_k` | Number of results. Default `10`, max `50`. |
-| `file_pattern` | Optional glob to narrow results (e.g. `**/*.go`). |
-| `must_match` | Optional list of literal substrings that must all appear in a chunk's content. |
-| `mode` | Retrieval strategy: `hybrid`, `vector`, or `lexical`. |
-
-### VectorSearchResult
-
-```go
-type VectorSearchResult struct {
-    FilePath    string
-    FileName    string
-    Content     string
-    Score       float32  // fused RRF score (hybrid), cosine similarity (vector), or BM25 (lexical)
-    StartLine   int
-    EndLine     int
-    Language    string
-    VectorRank  int // 1-based rank from the vector retriever; 0 if not returned
-    LexicalRank int // 1-based rank from the lexical retriever; 0 if not returned
-}
-```
+What stays in this repository is the ONNX embedder that produces the vectors, plus the chunker and tokenizer that feed it.
 
 ## External Dependencies
 

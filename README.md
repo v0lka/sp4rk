@@ -51,7 +51,9 @@ The fluent builders are part of the **root `sp4rk` package** (no separate import
 
 ## Documentation
 
-Detailed guides live in [`docs/`](docs/):
+Detailed guides live in [`docs/`](docs/). The engine guides are canonical here; the primitive guides were moved to the fl1nt documentation set, and the local pages are pointers that redirect there.
+
+**Engine guides**
 
 - [Getting started](docs/getting-started.md) — installation, configuration, first run
 - [Architecture](docs/architecture.md) — layered design and package layout
@@ -59,20 +61,23 @@ Detailed guides live in [`docs/`](docs/):
 - [Orchestration](docs/orchestration.md) — Plan & Execute mode, resumable checkpoints, and interjections
 - [Planner](docs/planner.md) — plan generation
 - [Reflector](docs/reflector.md) — self-reflection
-- [LLM providers](docs/llm-providers.md) — Anthropic, OpenAI (Chat Completions + Responses), Google (Gemini/Gemma), OpenAI-compatible endpoints, purpose-aware sampling, multi-protocol routing, and multimodal content blocks
-- [Tools](docs/tools.md) — built-in tools, capability groups, and the registry
-- [Tool safety](docs/tool-safety.md) — advisory/strict judging, escalation severity, and execution-context safety
-- [MCP integration](docs/mcp-integration.md) — Model Context Protocol gateway
-- [Memory](docs/memory.md) — compaction and persistence
-- [Embedding & vector search](docs/embedding.md) — semantic search
-- [Security](docs/security.md) — tool policies and safety
-- [Skills](docs/skills.md) — reusable skill packages
-- [Subagent Profiles](docs/agents.md) — `AGENT.md`-declared subagent personas and tool budgets
 - [Subagents](docs/subagents.md) — delegated execution
-- [Human-in-the-loop](docs/hitl.md) — confirmations and ask-user
-- [Events](docs/events.md) — streaming event types
-- [Prompt building](docs/prompt-building.md) — system prompt assembly
-- [Utilities](docs/utilities.md) — path, string, process, and ignore helpers
+- [Embedding & vector search](docs/embedding.md) — semantic search
+- [Human-in-the-loop](docs/hitl.md) — wiring a handler into a run
+- [Events](docs/events.md) — the orchestration-level event extension
+- [Subagent Profiles](docs/agents.md) — applying a profile at launch
+- [MCP integration](docs/mcp-integration.md) — the framework's gateway lifecycle
+
+**fl1nt primitive guides** (`github.com/v0lka/fl1nt`)
+
+- [LLM providers](https://github.com/v0lka/fl1nt/blob/main/docs/llm-providers.md) — Anthropic, OpenAI (Chat Completions + Responses), Google (Gemini/Gemma), OpenAI-compatible endpoints, purpose-aware sampling, multi-protocol routing, and multimodal content blocks
+- [Tools](https://github.com/v0lka/fl1nt/blob/main/docs/tools.md) — built-in tools, capability groups, and the registry
+- [Tool safety](https://github.com/v0lka/fl1nt/blob/main/docs/tool-safety.md) — advisory/strict judging, escalation severity, and execution-context safety
+- [Memory](https://github.com/v0lka/fl1nt/blob/main/docs/memory.md) — compaction and persistence
+- [Security](https://github.com/v0lka/fl1nt/blob/main/docs/security.md) — tool policies and untrusted-content wrapping
+- [Skills](https://github.com/v0lka/fl1nt/blob/main/docs/skills.md) — reusable skill packages
+- [Prompt building](https://github.com/v0lka/fl1nt/blob/main/docs/prompt-building.md) — system prompt assembly
+- [Utilities](https://github.com/v0lka/fl1nt/blob/main/docs/utilities.md) — path, string, process, and ignore helpers
 
 Runnable examples are in [`examples/`](examples/).
 

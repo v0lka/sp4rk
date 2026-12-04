@@ -4,6 +4,8 @@
 
 Accepted
 
+> **Moved to fl1nt.** This decision shapes a primitive owned by the fl1nt module, so its canonical record now lives in the fl1nt decision log: [fl1nt ADR-013](https://github.com/v0lka/fl1nt/blob/main/specs/decisions/013-anthropic-prompt-caching-thinking-carriage.md). The text below is retained as the sp4rk-side historical origin; its file references resolve inside this repository. Do not extend or amend this copy — update the canonical record instead.
+
 ## Context
 
 The Anthropic Messages API supports provider-level prompt caching (`cache_control` breakpoints, ≤4 per request) and extended thinking whose blocks are signed and MUST round-trip. sp4rk used neither: every request re-prefilled the full prompt (the provider armed `cache_control` only on multi-part system prompts — a partial case of one breakpoint — while tools and history were never cached), and `parseResponse` collapsed thinking blocks into `ChatResponse.Reasoning` with the signature dropped, so a thinking-enabled tool-use continuation re-sent an assistant turn that did not START with its `thinking`/`redacted_thinking` block. The API rejects exactly that shape with HTTP 400 ("Expected `thinking` or `redacted_thinking`"), so the provider carried a blanket fail-safe: `historyHasAssistantToolUse` disabled thinking for EVERY request whose history re-sent an assistant tool-use turn — deterministically forfeiting extended thinking on every tool call of a reasoning-enabled run.

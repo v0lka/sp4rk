@@ -2,11 +2,13 @@
 
 The `agent` package provides the core **ReAct loop engine** — the component that drives an AI agent through iterative *Thought → Action → Observation* cycles until a task is finished or the step budget is exhausted. This document covers the `Executor`, the data types it produces and consumes, the circuit breakers that protect it, and the context-management interfaces it depends on.
 
+> **Companion guide.** The fl1nt module documents the shared type vocabulary this executor speaks — `Step`, `ExecutorResult`, `LLMCaller`/`ToolExecutor`/`ContextManager`, `Events`, `HITLHandler`, `FinishTool`, the pause/timeout sentinels, the circuit-breaker and truncation defaults, and the context plumbing — in [fl1nt's agent guide](https://github.com/v0lka/fl1nt/blob/main/docs/agent.md). This page covers only what the sp4rk engine adds on top of it.
+
 ```go
 import (
     "github.com/v0lka/sp4rk/agent"
-    "github.com/v0lka/sp4rk/llm"
-    "github.com/v0lka/sp4rk/tools"
+    "github.com/v0lka/fl1nt/llm"
+    "github.com/v0lka/fl1nt/tools"
 )
 ```
 
@@ -625,7 +627,7 @@ Logs, at **DEBUG** level, the outgoing request (provider, model, message/tool co
 
 ### Stacking and combining
 
-Both decorators are transparent — they implement `LLMCaller` and forward the response/error untouched — so they compose freely and can be stacked with `llm.NewTrackingCaller` (for [usage tracking](llm-providers.md#usage-tracking)):
+Both decorators are transparent — they implement `LLMCaller` and forward the response/error untouched — so they compose freely and can be stacked with `llm.NewTrackingCaller` (for [usage tracking](https://github.com/v0lka/fl1nt/blob/main/docs/llm-providers.md#usage-tracking)):
 
 ```go
 caller := agent.NewLoggingLLMCaller(

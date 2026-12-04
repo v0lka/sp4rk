@@ -4,6 +4,8 @@
 
 Accepted
 
+> **Moved to fl1nt.** This decision shapes a primitive owned by the fl1nt module, so its canonical record now lives in the fl1nt decision log: [fl1nt ADR-008](https://github.com/v0lka/fl1nt/blob/main/specs/decisions/008-unified-oneshot-service-client.md). The text below is retained as the sp4rk-side historical origin; its file references resolve inside this repository. Do not extend or amend this copy — update the canonical record instead.
+
 ## Context
 
 Before this decision, every engine component that made a single structured LLM call implemented its own private call/repair loop, and drift had accumulated across the six call sites (router classification, planner, reflector, and the three LLM judges):

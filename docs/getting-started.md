@@ -39,7 +39,7 @@ Everything starts with [`sp4rk.Config`](../framework.go), passed to [`sp4rk.New`
 | `Execution` | `ExecutionConfig` | Agent execution parameters (step budgets, retries, truncation, circuit breakers). |
 | `Compaction` | `CompactionConfig` | Context-window management thresholds and strategy. |
 | `HITL` | `agent.HITLHandler` | Optional human-in-the-loop hooks. `nil` uses defaults: allow all tool calls, deny step extensions. |
-| `ConfirmFunc` | `tools.ConfirmFunc` | Confirmation callback for tools whose effective policy is `PolicyUserConfirm` (file writers, `bash_exec`, MCP tools). **The registry is fail-closed:** with no `ConfirmFunc`, such tools are denied instead of executing silently. See [tools.md](tools.md#policy-enforcement-in-execute-fail-closed). |
+| `ConfirmFunc` | `tools.ConfirmFunc` | Confirmation callback for tools whose effective policy is `PolicyUserConfirm` (file writers, `bash_exec`, MCP tools). **The registry is fail-closed:** with no `ConfirmFunc`, such tools are denied instead of executing silently. See [tools.md](https://github.com/v0lka/fl1nt/blob/main/docs/tools.md#policy-enforcement-in-execute-fail-closed). |
 | `Checkpointer` | `orchestration.Checkpointer` | Optional blackboard state persistence. `nil` means no checkpointing. |
 | `OnBlackboardChanged` | `func(changeType string)` | Optional callback invoked after every successful blackboard write. `changeType` is one of the seven values `"original_request"`, `"plan"`, `"step_result"`, `"reflection"`, `"fact"`, `"attachment"` (add and remove), and `"final_result"`. The notification hook lives on `CheckpointedBlackboard`, so it fires only when a `Checkpointer` is configured; with no `Checkpointer` the callback is never invoked. `nil` means no notifications. |
 | `Logger` | `*slog.Logger` | Optional structured logger. Uses `slog.Default()` if `nil`. |
@@ -110,7 +110,7 @@ The agent can only use tools that are in the registry. Register built-in tools, 
 ```go
 registry := fw.ToolRegistry()
 
-// Built-in file tools from github.com/v0lka/sp4rk/tools/builtins
+// Built-in file tools from github.com/v0lka/fl1nt/tools/builtins
 registry.Register(builtins.NewReadFileTool())
 registry.Register(builtins.NewWriteFileTool())
 registry.Register(builtins.NewListDirectoryTool())
@@ -244,9 +244,9 @@ import (
 
 	"github.com/v0lka/sp4rk"
 	"github.com/v0lka/sp4rk/agent"
-	"github.com/v0lka/sp4rk/llm"
-	"github.com/v0lka/sp4rk/tools"
-	"github.com/v0lka/sp4rk/tools/builtins"
+	"github.com/v0lka/fl1nt/llm"
+	"github.com/v0lka/fl1nt/tools"
+	"github.com/v0lka/fl1nt/tools/builtins"
 )
 
 // CalculatorTool evaluates simple arithmetic expressions.
@@ -356,7 +356,7 @@ When you have completed the task, call the finish tool with a summary.`, workspa
 }
 ```
 
-> **Reserved `system` group:** `system` is the reserved group for host-trusted orchestration/state builtins that bypass policy gates (see [`tools/group.go`](../tools/group.go)). A custom tool should only claim it when it genuinely has no filesystem or network effect of its own — a pure-compute tool like this calculator. Anything touching external input must use a real capability group (`execute`, `local_read`, `local_write`, `remote_read`, `remote_write`, `local_mcp`, `remote_mcp`).
+> **Reserved `system` group:** `system` is the reserved group for host-trusted orchestration/state builtins that bypass policy gates (see [`fl1nt/tools/group.go`](https://github.com/v0lka/fl1nt/blob/main/tools/group.go)). A custom tool should only claim it when it genuinely has no filesystem or network effect of its own — a pure-compute tool like this calculator. Anything touching external input must use a real capability group (`execute`, `local_read`, `local_write`, `remote_read`, `remote_write`, `local_mcp`, `remote_mcp`).
 
 ## Next steps
 

@@ -4,6 +4,8 @@
 
 Accepted
 
+> **Moved to fl1nt.** This decision shapes a primitive owned by the fl1nt module, so its canonical record now lives in the fl1nt decision log: [fl1nt ADR-016](https://github.com/v0lka/fl1nt/blob/main/specs/decisions/016-truncated-by-token-limit-signal.md). The text below is retained as the sp4rk-side historical origin; its file references resolve inside this repository. Do not extend or amend this copy — update the canonical record instead.
+
 ## Context
 
 A provider ends generation either deliberately or because the response hit its output-token limit. The limit case matters operationally: truncated content, truncated tool-call arguments (which surface as invalid or repaired JSON through tool-call sanitation), and silent mid-sentence cuts all stem from it. `ChatResponse.StopReason` already carries a `max_tokens` vocabulary value — but it cannot carry the signal RELIABLY. Every converter forces `tool_use` whenever the response carries tool calls (Responses' `mapResponsesStopReason` checks `function_call` output items first; Google's `mapGoogleFinishReason` keys on `functionCall` parts), because the executor keys tool dispatch off `ToolCalls` presence rather than the stop reason. A response truncated mid-tool-call therefore reports `tool_use` and the truncation is indistinguishable from a deliberate stop exactly where it hurts most — malformed tool arguments. Chat Completions does keep `length` (mapped to `max_tokens`) even with tool calls present, so the signal's presence already varies by protocol today.

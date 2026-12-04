@@ -4,6 +4,8 @@
 
 Accepted
 
+> **Moved to fl1nt.** This decision shapes a primitive owned by the fl1nt module, so its canonical record now lives in the fl1nt decision log: [fl1nt ADR-007](https://github.com/v0lka/fl1nt/blob/main/specs/decisions/007-c10-exec-scope-criterion.md). The text below is retained as the sp4rk-side historical origin; its file references resolve inside this repository. Do not extend or amend this copy — update the canonical record instead.
+
 ## Context
 
 The deterministic flowsh shell-command analysis maps a command's effect IR onto

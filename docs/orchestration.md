@@ -562,7 +562,7 @@ bb := orchestration.NewMapBlackboard(orchestration.WithMaxSummaryLen(800))
 func GenerateSummary(output string, maxLen int) string
 ```
 
-Creates a summary from a step's output: the first meaningful paragraph (up to the first double-newline) or the first `maxLen` characters, whichever is shorter. Leading blank lines and leading markdown headings (ATX `# …` and setext `===`/`---` underlines) are skipped so the summary captures actual content rather than a title; truncation happens on a rune boundary via [`strutil.TruncateUTF8`](utilities.md#truncateutf8), which appends `…`. A `maxLen` of `0` uses the default of `500`, and empty output yields an empty summary.
+Creates a summary from a step's output: the first meaningful paragraph (up to the first double-newline) or the first `maxLen` characters, whichever is shorter. Leading blank lines and leading markdown headings (ATX `# …` and setext `===`/`---` underlines) are skipped so the summary captures actual content rather than a title; truncation happens on a rune boundary via [`strutil.TruncateUTF8`](https://github.com/v0lka/fl1nt/blob/main/docs/utilities.md#truncateutf8), which appends `…`. A `maxLen` of `0` uses the default of `500`, and empty output yields an empty summary.
 
 This is the helper `MapBlackboard.SetStepResult` calls to auto-generate `StepResult.Summary` (capped by `WithMaxSummaryLen`, above); it is exported so a host can produce summaries with identical rules.
 
@@ -972,7 +972,7 @@ func NewStepDumpTracker(dir string, logger *slog.Logger, opts ...StepDumpOption)
 
 A best-effort manager for **per-step LLM dump files**, used when the host records each plan step's LLM traffic to its own file for offline debugging. Pass a directory and a logger (`nil` falls back to `slog.Default()`); `NewStepDumpTracker` creates the directory (logging a warning on failure, but not returning an error — dumps are best-effort debugging aids). Pass an empty `dir` to disable the tracker.
 
-Without options the dumps are plain JSONL (`appendcodec.CodecNone`). Two options select compression, via the `github.com/v0lka/sp4rk/appendcodec` package:
+Without options the dumps are plain JSONL (`appendcodec.CodecNone`). Two options select compression, via the `github.com/v0lka/fl1nt/appendcodec` package:
 
 ```go
 // WithCodec sets the dump codec: appendcodec.CodecNone (plain JSONL, the
@@ -1048,11 +1048,11 @@ import (
 	"github.com/v0lka/sp4rk"
 	"github.com/v0lka/sp4rk/agent"
 	"github.com/v0lka/sp4rk/agent/reflector"
-	"github.com/v0lka/sp4rk/llm"
+	"github.com/v0lka/fl1nt/llm"
 	"github.com/v0lka/sp4rk/orchestration"
 	"github.com/v0lka/sp4rk/planner"
-	"github.com/v0lka/sp4rk/tools"
-	"github.com/v0lka/sp4rk/tools/builtins"
+	"github.com/v0lka/fl1nt/tools"
+	"github.com/v0lka/fl1nt/tools/builtins"
 )
 
 // trajectoryStore captures the executor's step history for reflection.

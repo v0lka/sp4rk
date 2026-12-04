@@ -4,6 +4,8 @@
 
 Accepted
 
+> **Moved to fl1nt.** This decision shapes a primitive owned by the fl1nt module, so its canonical record now lives in the fl1nt decision log at [fl1nt ADR-011](https://github.com/v0lka/fl1nt/blob/main/specs/decisions/011-mvdan-shell-parser-for-symlink-detection.md) (renumbered on the move: `003` is taken in that log). The text below is retained as the sp4rk-side historical origin; its file references resolve inside this repository. Do not extend or amend this copy — update the canonical record instead.
+
 > **Path note (post-fl1nt extraction):** the `tools` package this record adds the parser to now lives in the fl1nt module (`github.com/v0lka/fl1nt/tools`); the extraction is recorded in ADR-001 and ADR-004. The decision and rationale below are retained as the historical record.
 
 ## Context

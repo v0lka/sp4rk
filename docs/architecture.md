@@ -263,7 +263,7 @@ import (
     "errors"
 
     "github.com/v0lka/sp4rk/agent/router"
-    "github.com/v0lka/sp4rk/llm"
+    "github.com/v0lka/fl1nt/llm"
 )
 
 rt := router.New(llmCaller, router.Config{

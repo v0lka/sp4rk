@@ -41,7 +41,7 @@ import (
 
 	"github.com/v0lka/sp4rk"
 	"github.com/v0lka/sp4rk/agent"
-	"github.com/v0lka/sp4rk/llm"
+	"github.com/v0lka/fl1nt/llm"
 )
 
 func main() {
@@ -98,31 +98,49 @@ go run main.go
 
 ## Table of contents
 
+### Engine guides (this repository)
+
 | Document | Description |
 | --- | --- |
 | [getting-started.md](getting-started.md) | Installation, configuration reference, and your first agent |
 | [architecture.md](architecture.md) | Layered design, package relationships, data flow, and the ReAct loop |
 | [fluent-api.md](fluent-api.md) | Fluent API in the root `sp4rk` package — method-chain builders, the `F` postfix, before/after, escape hatches |
-| [llm-providers.md](llm-providers.md) | Multi-provider routing, purpose-aware sampling, ModelRegistry/runtime metadata, and provider configuration |
-| [tools.md](tools.md) | The `Tool` interface, capability groups, `ToolRegistry`, built-in tools, and custom tools |
-| [mcp-integration.md](mcp-integration.md) | Model Context Protocol servers, the gateway, and external tool discovery |
 | [agent-executor.md](agent-executor.md) | The `Executor`, ReAct lifecycle, cooperative pause/live steering, verify-on-edit, and circuit breakers |
-| [events.md](events.md) | The `Events` interface and live execution observability |
-| [hitl.md](hitl.md) | Human-in-the-loop: tool-call confirmation and step-limit decisions |
 | [subagents.md](subagents.md) | Parallel execution with subagent goroutines and trajectory capture |
 | [orchestration.md](orchestration.md) | The `Conductor`, blackboard, pause/resume checkpoints, interjections, and single-task execution |
 | [planner.md](planner.md) | DAG plan generation, step profiles, and replanning |
 | [reflector.md](reflector.md) | Failure analysis and self-correction reflections |
-| [memory.md](memory.md) | Context window management, compaction strategies, and pruning |
-| [prompt-building.md](prompt-building.md) | The prompt `Builder`, cache breaks, and substitutions |
-| [skills.md](skills.md) | Agent Skill discovery, parsing, and routing |
-| [agents.md](agents.md) | Subagent Profiles — `AGENT.md` discovery, capability-group tool budgets, and per-agent models |
-| [security.md](security.md) | Prompt injection defense and untrusted-content wrapping |
-| [tool-safety.md](tool-safety.md) | Advisory/strict `ToolJudge`, severity, session-aware path safety, file coherence, environment info, and symlink detection |
 | [embedding.md](embedding.md) | ONNX-based local embeddings and vector search |
-| [utilities.md](utilities.md) | `pathutil`, `safeio`, `strutil`, `sysproc`, and `ignore` helper packages |
+| [events.md](events.md) | The orchestration-level extension of the event contract |
+| [hitl.md](hitl.md) | Wiring a human-in-the-loop handler into a framework run |
+| [agents.md](agents.md) | Applying a Subagent Profile when a subagent is launched |
+| [mcp-integration.md](mcp-integration.md) | How the framework starts and stops the MCP gateway |
+
+### fl1nt primitive guides (external)
+
+These guides describe packages that live in the [`github.com/v0lka/fl1nt`](https://github.com/v0lka/fl1nt) module. The canonical copies are in fl1nt's documentation set. Where this repository still has a local page, it is a pointer retained so existing links resolve; the guides with no local page link straight to fl1nt.
+
+| Document | Description |
+| --- | --- |
+| [llm-providers.md](llm-providers.md) → [fl1nt](https://github.com/v0lka/fl1nt/blob/main/docs/llm-providers.md) | Multi-provider routing, purpose-aware sampling, model registry, provider configuration |
+| [tools.md](tools.md) → [fl1nt](https://github.com/v0lka/fl1nt/blob/main/docs/tools.md) | The `Tool` interface, capability groups, `ToolRegistry`, built-in tools, custom tools |
+| [tool-safety.md](tool-safety.md) → [fl1nt](https://github.com/v0lka/fl1nt/blob/main/docs/tool-safety.md) | Advisory/strict `ToolJudge`, severity, judge reason codes, file coherence, symlink detection |
+| [utilities.md](utilities.md) → [fl1nt](https://github.com/v0lka/fl1nt/blob/main/docs/utilities.md) | `pathutil`, `safeio`, `strutil`, `sysproc`, `ignore`, `appendcodec` |
+| [memory.md](memory.md) → [fl1nt](https://github.com/v0lka/fl1nt/blob/main/docs/memory.md) | Context window management, compaction strategies, pruning |
+| [prompt-building.md](prompt-building.md) → [fl1nt](https://github.com/v0lka/fl1nt/blob/main/docs/prompt-building.md) | The prompt `Builder`, cache breaks, substitutions |
+| [skills.md](skills.md) → [fl1nt](https://github.com/v0lka/fl1nt/blob/main/docs/skills.md) | Skill discovery, parsing, and routing |
+| [security.md](security.md) → [fl1nt](https://github.com/v0lka/fl1nt/blob/main/docs/security.md) | Prompt injection defense and untrusted-content wrapping |
+| [fl1nt: agent.md](https://github.com/v0lka/fl1nt/blob/main/docs/agent.md) | The shared agent-loop vocabulary: `Step`, result types, loop-facing interfaces, `finish`, sentinels, circuit-breaker/truncation defaults, tool-result cache, context plumbing |
+| [fl1nt: oneshot.md](https://github.com/v0lka/fl1nt/blob/main/docs/oneshot.md) | One-shot structured calls: the nudge ladder, failure policies, the parser toolkit |
+| [fl1nt: llmbudget.md](https://github.com/v0lka/fl1nt/blob/main/docs/llmbudget.md) | Adaptive per-model request budgets: classes, estimator, escalation, the budget `RoundTripper` |
+| [fl1nt: llmtls.md](https://github.com/v0lka/fl1nt/blob/main/docs/llmtls.md) | Per-provider TLS pinning: SPKI pins, proxy-wins, resolver table, fingerprint probing |
+| [fl1nt: proxy.md](https://github.com/v0lka/fl1nt/blob/main/docs/proxy.md) | HTTP proxy infrastructure: transport composition, bypass matcher, CA trust, env export |
+| [fl1nt: judgeprompts.md](https://github.com/v0lka/fl1nt/blob/main/docs/judgeprompts.md) | The embedded judge system prompts and how a judge is composed from them |
 
 ## Package map
+
+**Extraction note.** Rows prefixed `fl1nt/…` are packages of the `github.com/v0lka/fl1nt` module, not of this one: sp4rk requires the published module and re-exports only historical spellings. Rows prefixed `…/` are sp4rk's own engine packages. The same split is stated in [AGENTS.md](../AGENTS.md).
+
 
 | Package | Purpose |
 | --- | --- |
@@ -130,27 +148,27 @@ go run main.go
 | `…/agent` | ReAct `Executor` loop, cooperative pause/live-message hooks, verify-on-edit, resumable interjections, `Events`, `HITLHandler`, `FinishTool`, `RunSubAgent`, tool-result cache |
 | `…/agent/reflector` | `Reflector` for execution failure analysis and self-correction |
 | `…/agent/router` | `Router` that classifies requests by domain, complexity, and matched skills (optional semantic tool matching) |
-| `…/llm` | `Router`, `Provider`, `ProviderEntry`, `CallPurpose`/`SamplingDefaults`, `ModelRegistry`, token counting, Anthropic/OpenAI/Google protocol adapters |
-| `…/oneshot` | One-shot structured-output LLM calls with a parse-failure retry loop (`Do[T]`, `Options[T]`, `OnFailurePolicy`) plus tolerant response parsers; leaf package over `llm` |
-| `…/tools` | `Tool` interface, `BaseTool`, capability groups, thread-safe `ToolRegistry`, `ToolPolicy`, `ToolDescriptor`, advisory/strict `ToolJudge`, file coherence, `EnvInfo`, symlink detection |
-| `…/tools/builtins` | Built-in tools: file I/O, shell, glob, ripgrep, web fetch, vector search, facts, checklist; configurable limits/timeouts |
-| `…/tools/builtins/websearch` | The `web_search` tool over a pluggable `SearchProvider` (Brave, Tavily, Exa, DuckDuckGo, SearXNG) |
-| `…/tools/internal/judge_prompts` | Embedded system-prompt text for the tool judges (`JudgeSystem`, `JudgeStrictSystem`, `StepLimitSystem`) via `//go:embed` only — no engine imports. Under `internal/`, so it is not importable by downstream hosts |
-| `…/tools/mcp` | MCP `Gateway`, `Server`, `ServerEntry`, and tool proxying |
+| `fl1nt/…/llm` | `Router`, `Provider`, `ProviderEntry`, `CallPurpose`/`SamplingDefaults`, `ModelRegistry`, token counting, Anthropic/OpenAI/Google protocol adapters |
+| `fl1nt/…/oneshot` | One-shot structured-output LLM calls with a parse-failure retry loop (`Do[T]`, `Options[T]`, `OnFailurePolicy`) plus tolerant response parsers; leaf package over `llm` |
+| `fl1nt/…/tools` | `Tool` interface, `BaseTool`, capability groups, thread-safe `ToolRegistry`, `ToolPolicy`, `ToolDescriptor`, advisory/strict `ToolJudge`, file coherence, `EnvInfo`, symlink detection |
+| `fl1nt/…/tools/builtins` | Built-in tools: file I/O, shell, glob, ripgrep, web fetch, vector search, facts, checklist; configurable limits/timeouts |
+| `fl1nt/…/tools/builtins/websearch` | The `web_search` tool over a pluggable `SearchProvider` (Brave, Tavily, Exa, DuckDuckGo, SearXNG) |
+| `fl1nt/…/tools/judgeprompts` | Embedded system-prompt text for the tool judges (`JudgeSystem`, `JudgeStrictSystem`, `StepLimitSystem`) via `//go:embed` only — no engine imports |
+| `fl1nt/…/tools/mcp` | MCP `Gateway`, `Server`, `ServerEntry`, and tool proxying |
 | `…/orchestration` | `Conductor`, `Blackboard`, `Plan`, DAG utilities, `Checkpointer`, orchestration interfaces |
 | `…/planner` | `Planner`, `Config`, `PromptSet`, `AgentProfile` for DAG plan generation |
-| `…/prompt` | Fluent prompt `Builder` with cache-break support and substitutions |
-| `…/skills` | `SkillManager` for agentskills.io skill discovery, parsing, and serving |
-| `…/agents` | `AgentManager` for Subagent Profile (`AGENT.md`) discovery, parsing, and serving |
-| `…/memory` | `ContextWindow`, compaction strategies (sliding_window, summarization, hierarchical), pruning |
-| `…/security` | Prompt-injection defense: `WrapUntrustedContent`, `StripUntrustedTags` |
+| `fl1nt/…/prompt` | Fluent prompt `Builder` with cache-break support and substitutions |
+| `fl1nt/…/skills` | `SkillManager` for agentskills.io skill discovery, parsing, and serving |
+| `fl1nt/…/agents` | `AgentManager` for Subagent Profile (`AGENT.md`) discovery, parsing, and serving |
+| `fl1nt/…/memory` | `ContextWindow`, compaction strategies (sliding_window, summarization, hierarchical), pruning |
+| `fl1nt/…/security` | Prompt-injection defense: `WrapUntrustedContent`, `StripUntrustedTags` |
 | `…/embedding` | ONNX-based `Embedder`, `Tokenizer`, and chunker for local vector embeddings |
-| `…/safeio` | Hardened, non-blocking filesystem I/O: `Open`/`OpenFile`/`OpenFileNoFollow` refuse FIFOs/sockets/devices instead of hanging inside `open(2)`, `ReadFile`/`ReadFileLimited` cap read size, `WriteFile`/`WriteFileAtomic`/`MkdirAllReal` reject planted symlinks |
-| `…/appendcodec` | Append-safe compression codecs for rotation-style logs (`CodecNone`/`CodecGzip`/`CodecZstd`): `OpenAppend` verifies the existing file's magic, flushes every `Write`, and enforces one encoder per compressed path via an advisory file lock |
-| `…/pathutil` | Reusable filesystem-path algorithms: `IsWithinPath`, `SplitPathComponents`, `ResolveExistingPrefix` |
-| `…/strutil` | String helpers: `TruncateUTF8` and related utilities |
-| `…/ignore` | Multi-root `.gitignore`/`.aiignore` resolver: `Resolver`, `Options`, `Multi`, `IgnoreChecker` |
-| `…/sysproc` | Child-process containment: console-window suppression (`HideConsole`, which OR-edits `CREATE_NO_WINDOW` into `SysProcAttr.CreationFlags`), unix-only process-group placement (`SetProcessGroup`, a no-op on Windows) and cross-platform tree kill (`KillTree`: process-group `SIGKILL` on unix, `taskkill /T /F` on Windows), plus Windows process-tree containment (`AssignKillOnCloseJob`): assigns the already-started process and, by inheritance, its descendant tree to a kill-on-close Job Object; no-op elsewhere. `HideConsole` is stdlib-only; the Windows Job-Object helper depends on `golang.org/x/sys/windows` (behind a `//go:build windows` tag) |
+| `fl1nt/…/safeio` | Hardened, non-blocking filesystem I/O: `Open`/`OpenFile`/`OpenFileNoFollow` refuse FIFOs/sockets/devices instead of hanging inside `open(2)`, `ReadFile`/`ReadFileLimited` cap read size, `WriteFile`/`WriteFileAtomic`/`MkdirAllReal` reject planted symlinks |
+| `fl1nt/…/appendcodec` | Append-safe compression codecs for rotation-style logs (`CodecNone`/`CodecGzip`/`CodecZstd`): `OpenAppend` verifies the existing file's magic, flushes every `Write`, and enforces one encoder per compressed path via an advisory file lock |
+| `fl1nt/…/pathutil` | Reusable filesystem-path algorithms: `IsWithinPath`, `SplitPathComponents`, `ResolveExistingPrefix` |
+| `fl1nt/…/strutil` | String helpers: `TruncateUTF8` and related utilities |
+| `fl1nt/…/ignore` | Multi-root `.gitignore`/`.aiignore` resolver: `Resolver`, `Options`, `Multi`, `IgnoreChecker` |
+| `fl1nt/…/sysproc` | Child-process containment: console-window suppression (`HideConsole`, which OR-edits `CREATE_NO_WINDOW` into `SysProcAttr.CreationFlags`), unix-only process-group placement (`SetProcessGroup`, a no-op on Windows) and cross-platform tree kill (`KillTree`: process-group `SIGKILL` on unix, `taskkill /T /F` on Windows), plus Windows process-tree containment (`AssignKillOnCloseJob`): assigns the already-started process and, by inheritance, its descendant tree to a kill-on-close Job Object; no-op elsewhere. `HideConsole` is stdlib-only; the Windows Job-Object helper depends on `golang.org/x/sys/windows` (behind a `//go:build windows` tag) |
 
 ## Prerequisites
 
