@@ -9,9 +9,9 @@ Generates DAG execution plans from free-text tasks. A `Planner` takes a task and
 - `github.com/v0lka/sp4rk/planner` — `Planner`, `NewPlanner`, `Config`, `DefaultConfig`, `PromptSet`, `AgentProfile`, `Plan`/`Replan`/`PlanContinuation` methods
 - `github.com/v0lka/sp4rk/orchestration` — `Planner` interface (satisfied by `planner.Planner`), `Plan`, `PlanStep`, `CompletedStep`, `Reflection`
 - `github.com/v0lka/sp4rk/agent` — `LLMCaller`, `ContextManager`, exploration `Executor`
-- `github.com/v0lka/sp4rk/skills` — `SkillDescriptor`
-- `github.com/v0lka/sp4rk/llm` — `ModelRegistry`, `TokenCounter`
-- `github.com/v0lka/sp4rk/oneshot` — the one-shot client the plan-generation call runs through (see [../oneshot.md](../oneshot.md))
+- `github.com/v0lka/fl1nt/skills` — `SkillDescriptor`
+- `github.com/v0lka/fl1nt/llm` — `ModelRegistry`, `TokenCounter`
+- `github.com/v0lka/fl1nt/oneshot` — the one-shot client the plan-generation call runs through (see [../oneshot.md](../oneshot.md))
 
 ## Behavior
 

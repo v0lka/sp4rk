@@ -16,7 +16,7 @@ ONNX-based local text embedding for semantic search, plus a document chunker and
 - `github.com/v0lka/sp4rk/embedding/onnx_bench_test.go` — fixed/bucketed short/mixed batch matrix plus separate dynamic-shape evaluation
 - `github.com/v0lka/sp4rk/embedding/multi_session_bench_test.go` — benchmark-only multi-session grid harness (workers × threads × batch × sequence; no production path)
 - `github.com/v0lka/sp4rk/embedding` (chunker) — `Chunk`, `ChunkerConfig`, `ChunkFile`, `ComputeFileHash`
-- `github.com/v0lka/sp4rk/tools/builtins` — `VectorSearchTool` (the `semantic_search` tool), `VectorSearchFunc`, `VectorSearchResult`
+- `github.com/v0lka/fl1nt/tools/builtins` — `VectorSearchTool` (the `semantic_search` tool), `VectorSearchFunc`, `VectorSearchResult`
 
 ## Core Types
 

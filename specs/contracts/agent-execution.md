@@ -4,7 +4,7 @@
 
 ## Boundary Rule
 
-The host application consumes the agent execution types from `github.com/v0lka/sp4rk/agent` directly. The agent package depends only on sibling sp4rk packages (`llm`, `tools`, `strutil`); it never imports host-application code. An embedder plugs in behavior by **implementing** the interfaces below (`Events`, `HITLHandler`, `ContextManager`, `LLMCaller`, `CompactionStrategy`) and **consuming** the value types (`Step`, `ExecutorResult`) and the executor entry point, rather than subclassing the loop.
+The host application consumes the agent execution types from `github.com/v0lka/sp4rk/agent` directly. The agent package depends only on the fl1nt primitive packages (`fl1nt/agent`, `fl1nt/llm`, `fl1nt/strutil`, `fl1nt/tools`) — the type/interface half of the agent surface is aliased from `fl1nt/agent`; it never imports host-application code. An embedder plugs in behavior by **implementing** the interfaces below (`Events`, `HITLHandler`, `ContextManager`, `LLMCaller`, `CompactionStrategy`) and **consuming** the value types (`Step`, `ExecutorResult`) and the executor entry point, rather than subclassing the loop.
 
 ## Interfaces
 
@@ -46,7 +46,7 @@ The host supplies concrete `Events` and `HITLHandler` implementations; `NoopEven
 - **executor → LLMCaller:** `llm.ChatRequest` (messages, tools, max tokens, five optional sampling fields, reasoning effort, `CallPurposeExecutor`, and — when streaming is enabled — the optional `DeltaSink` the provider invokes with incremental text deltas).
 - **LLMCaller → executor:** `llm.ChatResponse` (message, reasoning, usage, stop reason). After a successful response, an optional `InterjectionConsumer` retires the one-shot resume nudge; an initial context-window failure leaves it pending for the reactive-compaction retry.
 - **executor → ToolExecutor:** tool name + `json.RawMessage` input.
-- **ToolExecutor → executor:** `tools.ToolResult` (`{Content string; IsError bool}`) plus an error.
+- **ToolExecutor → executor:** `tools.ToolResult` (`{Content string; IsError bool; ErrorKind tools.ToolErrorKind; Images []llm.ContentBlock}`) plus an error; the executor threads `Images` onto `Step.Images` (ADR-015).
 - **executor → EditVerifyRunner:** after a response group containing at least one successful `write_file`/`edit_file`, one verification run; its rune-safe capped `[verify_on_edit]` note is appended to the group's last observation. Reads and failed or rejected edits never trigger it.
 - **host user-message source → executor:** at most one non-empty message per step boundary, after the pause check and before the LLM call; it becomes a nudge-only `Step` and the final user message of that request.
 - **executor → ToolExecutor (cache):** `CacheStrategy(ctx, name, input)` returns a `tools.CacheMode` telling the executor how to store the result — `CacheModeDefault` keeps the existing file-backed heuristic, `CacheModeContentBacked` stores the (possibly transformed) result in memory.

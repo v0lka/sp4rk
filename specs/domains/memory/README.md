@@ -1,19 +1,22 @@
 # Memory
 
-> **Moved to fl1nt**: the implementation this document describes lives in the [fl1nt](https://github.com/v0lka/fl1nt) module (package `github.com/v0lka/fl1nt/memory`) since the fl1nt-extraction release window №1; sp4rk requires the published module and keeps only a temporary source-compatibility bridge for the historical spellings. **The canonical spec lives in the fl1nt spec system** since release window №3 (the spec split): [fl1nt/specs/domains/memory/README.md](https://github.com/v0lka/fl1nt/blob/main/specs/domains/memory/README.md). This document is retained as the sp4rk-side pointer and historical origin.
+> **Moved to fl1nt**: the implementation this document describes lives in the [fl1nt](https://github.com/v0lka/fl1nt) module (package `github.com/v0lka/fl1nt/memory`) since the fl1nt-extraction release window №1; sp4rk requires the published module and keeps only a temporary source-compatibility bridge for the historical spellings. **The canonical spec lives in the fl1nt spec system** since release window №3 (the spec split): [fl1nt/specs/domains/memory/README.md](https://github.com/v0lka/fl1nt/blob/main/specs/domains/memory/README.md). This document is retained as the sp4rk-side pointer and historical origin. File paths in this document are relative to the fl1nt module root.
 
 ## Purpose
 
-Manages the agent's working memory during execution: a managed representation of the LLM context window, three pluggable compaction strategies, selective tool-output pruning, and regular history mutation that reduces the O(n²) replay cost of long conversations. Each [Conductor](../orchestration/conductor.md) run and each [subagent](../orchestration/subagents.md) gets its own isolated `ContextManager`.
+Manages the agent's working memory during execution: a managed representation of the LLM context window, three pluggable compaction strategies, selective tool-output pruning, and regular history mutation that reduces the O(n²) replay cost of long conversations. Each run and each subagent gets its own isolated `ContextManager`.
 
 ## Key Files
 
-- `github.com/v0lka/sp4rk/memory` — `ContextWindow`, `ContextWindowConfig`, `NewContextWindow`, `BuildPrompt`/`AddStep`/`SeedSteps`/`SetPendingUserInterjection`/`ConsumePendingUserInterjection`/`Compact`/`CheckFill`
-- `github.com/v0lka/sp4rk/memory` (compaction) — `CompactionStrategy` implementations (`SlidingWindowStrategy`, `SummarizationStrategy`, `HierarchicalStrategy`), `NewCompactionStrategy` factory, `CompactionConfig`, `CompactionDeps`
-- `github.com/v0lka/sp4rk/memory` — `CompactionThresholds`, `ToolOutputPruning`, `HistoryMutation`
-- `github.com/v0lka/sp4rk/security` — untrusted-content wrapping for tool output
-- `github.com/v0lka/sp4rk/llm` — `TokenCounter`, `ContextTokenTracker`, `ModelMetadata`, `Message`, `ContentBlock`
-- `github.com/v0lka/sp4rk/prompt` — `CacheBreakMarker` / `SplitCacheBreak`
+- `memory/context.go` — `ContextWindow`, `ContextWindowConfig`, `NewContextWindow`, `BuildPrompt`/`AddStep`/`SeedSteps`/`SetPendingUserInterjection`/`ConsumePendingUserInterjection`/`Compact`/`CheckFill`, `CompactionThresholds`, `ToolOutputPruning`, `HistoryMutation`
+- `memory/step.go` — `Step`, the `CompactionStrategy` interface, `CompactionResult`, `VulnerableOutput`, `FillCheck` (the `agent/types.go` aliases point here)
+- `memory/compaction.go` — `NewCompactionStrategy` factory, `CompactionConfig`, `CompactionDeps`
+- `memory/compaction_sliding.go` / `memory/compaction_summary.go` / `memory/compaction_hierarchy.go` — the three `CompactionStrategy` implementations
+- `memory/compaction_conversation.go` — `CompactConversationHistory`, `PredictCompaction`, `ConversationHierarchicalZones`
+- `memory/defaults.go` — `DefaultCompactionThresholds`, `DefaultToolOutputPruning`
+- `security/wrap.go` — untrusted-content wrapping for tool output
+- `llm/tokencount.go` / `llm/message.go` / `llm/modelregistry.go` — `TokenCounter`, `ContextTokenTracker`, `Message`, `ContentBlock`, `ModelMetadata`
+- `prompt/builder.go` — `CacheBreakMarker` / `SplitCacheBreak`
 
 ## Core Types
 
@@ -26,7 +29,7 @@ type ContextWindowConfig struct {
     ModelMeta               llm.ModelMetadata
     Tracker                 *llm.ContextTokenTracker // nil ⇒ discard tracker (accounting disabled)
     Thresholds              CompactionThresholds
-    Strategy                agent.CompactionStrategy  // nil ⇒ compaction disabled
+    Strategy                CompactionStrategy  // nil ⇒ compaction disabled
     SafetyMarginPercent     int                       // default 5
     InjectionDefenseEnabled bool
     Pruning                 ToolOutputPruning
@@ -34,7 +37,7 @@ type ContextWindowConfig struct {
 }
 
 type CompactionStrategy interface {
-    Compact(ctx context.Context, steps []agent.Step, budgetTokens int) []llm.Message
+    Compact(ctx context.Context, steps []Step, budgetTokens int) []llm.Message
 }
 
 type CompactionThresholds struct {
@@ -64,7 +67,7 @@ Executor.Run iteration
 
 `CheckFill` maps the current fill percentage to a status: `>= 100` ⇒ `reject`; `>= EmergencyPercent` ⇒ `emergency`; `>= WarningPercent` ⇒ `warning`; `>= PredictivePercent` ⇒ `compact`; otherwise `ok`.
 
-History mutation runs on **every** `BuildPrompt` (unconditionally), and tool-output pruning runs on every `BuildPrompt` once fill reaches the `Pruning.ThresholdPercent` floor (default `50`) — neither depends on the `CheckFill` status. Evicted content is preserved via the `agent.ToolResultCache` (recoverable via a `tool_result_read` tool).
+History mutation and tool-output pruning are render-time transformations applied on every `BuildPrompt`, and neither depends on the `CheckFill` status. Both are skipped for protected indices — the last `Pruning.KeepLastN` tool results (cohort-quantized), `ProtectedTools`, and their response groups — so while fill is below `Pruning.ThresholdPercent` (when pruning is configured with a positive threshold) every tool result is protected and mutation is effectively suppressed too. With pruning disabled (`KeepLastN <= 0`) the index window protects nothing, so mutation applies to every tool result except the names in `Pruning.ProtectedTools` (that exemption is independent of `KeepLastN` and is checked inside the mutation step itself). Evicted content is preserved via the `agent.ToolResultCache` (recoverable via a `tool_result_read` tool).
 
 When `SetPendingUserInterjection` holds a resume nudge, every `BuildPrompt` appends it as the final user message after the seeded step history. Prompt construction does not consume it: the executor calls `ConsumePendingUserInterjection` only after an LLM response succeeds. Therefore a context-window error followed by compaction and a second `BuildPrompt` retains the same nudge, while later successful turns do not repeat it.
 
@@ -106,7 +109,7 @@ When `InjectionDefenseEnabled` is `true`, tool outputs from untrusted sources (f
 | ----- | ----------- |
 | `ToolResultEvictionStep` | Steps after which a tool result is replaced with a cache reference (`0` disables). |
 | `EvictStepStatus` | Immediately evict `update_checklist` (bookkeeping) results; the legacy `set_step_status` tool name matches too. |
-| `DedupRepeatedReads` | Replace duplicate file reads (same path + mtime → same cache hash) with a reference. |
+| `DedupRepeatedReads` | Replace duplicate file reads (same tool name + path + mtime + size → same cache hash) with a reference. |
 | `CohortSize` | Quantum of the eviction/pruning boundary advance: the age-eviction boundary and the pruning `KeepLastN` window start move in K-sized cohorts, keeping the request prefix byte-stable between boundaries (provider prompt-cache friendly). `<= 1` (unset) = legacy per-step advance; the host config layer defaults to `5` (seedable via `ContextWindowConfig.MutationCohortSize`). Same-build mechanisms (step-status eviction, dedup) are not quantized. |
 | `Logger` | Optional `*slog.Logger` for mutation diagnostics (`nil` = silent). |
 
@@ -117,13 +120,10 @@ When `InjectionDefenseEnabled` is `true`, tool outputs from untrusted sources (f
 - **New compaction strategy**: implement `agent.CompactionStrategy` and register it in the `NewCompactionStrategy` factory (or pass it directly to `ContextWindowConfig.Strategy`).
 - **Custom thresholds / pruning**: override compaction trigger percentages and `KeepLastN`/`ProtectedTools`.
 - **Alternative token counter**: swap the `llm.TokenCounter` implementation; the `ContextTokenTracker` corrects estimates with API-reported actuals.
-- **Per-step pruning overrides**: `PruningOverride` (carried through `ContextManagerFactory`) lets a step supply its own `KeepLastN`/`ProtectedTools`.
-- **Optional `ContextManager` capabilities**: `TaskAware` (`SetTask`), `BlockTaskAware` (`SetTaskWithBlocks`), `ConversationAware` (`SetPriorConversation`), `TrackerProvider` (`ContextTracker`), `StepSeedable` (`SeedSteps`), orchestration `InterjectionAware` (`SetPendingUserInterjection`), agent `InterjectionConsumer` (`ConsumePendingUserInterjection`), agent `ToolOverheadAware` (`SetToolOverhead`), and agent `ContextWindowSizeProvider` (`ContextWindowSize`) are type-asserted by the Conductor/executor and wired when implemented. The executor reports the estimated per-request tool-schema size via `SetToolOverhead` at the start of every `Run`; the reserve is subtracted from `EffectiveMax` (a `toolOverhead` term alongside the output limit and safety margin), clamped to 80% of the usable window, and stored atomically. `ContextWindowSize` advertises the model's context window for the executor's server-limit proximity diagnostic on each LLM call. `VulnerableOutputs()` feeds the executor's pre-compaction nudge — a context-pressure warning listing tool outputs about to be pruned. `BlockTaskAware` carries structured content blocks (text + images) for a multimodal user message — `BuildPrompt` emits a `Message` with `ContentBlocks` and `NormalizeContentBlocks` prepends the task text when the blocks lack a text block. `SeedSteps` wholesale-replaces the step history and clears compaction state, enabling resume from a checkpoint; it is required when the Conductor's `ResumeSteps` is set. The interjection pair keeps a one-shot resume nudge through reactive-compaction retries and retires it after successful delivery.
+- **Prompt-setup methods**: `SetTask`, `SetTaskWithBlocks`, `SetPriorConversation`, `SetPlan`, `SetPendingUserInterjection`/`ConsumePendingUserInterjection`, and `SeedSteps` are plain exported `ContextWindow` methods wired directly by a consumer (no capability interface is involved). `SetTaskWithBlocks` carries structured content blocks (text + images) for a multimodal user message — `BuildPrompt` emits a `Message` with `ContentBlocks`, and `llm.NormalizeContentBlocks` falls back to the task text when the blocks carry no text block. `SeedSteps` wholesale-replaces the step history and clears compaction state, enabling resume from a checkpoint. The interjection pair keeps a one-shot resume nudge through reactive-compaction retries and retires it after successful delivery. `Tracker()`/`ContextTracker()` expose the underlying `llm.ContextTokenTracker`.
+- **Optional capability interfaces**: an engine type-asserts — and wires when implemented — the three capabilities declared in `agent`: `agent.InterjectionConsumer` (`ConsumePendingUserInterjection`), `agent.ToolOverheadAware` (`SetToolOverhead`), and `agent.ContextWindowSizeProvider` (`ContextWindowSize`). The executor reports the estimated per-request tool-schema size via `SetToolOverhead` at the start of every `Run`; the reserve is subtracted from `EffectiveMax` (a `toolOverhead` term alongside the output limit and safety margin), clamped to 80% of the usable window, and stored atomically. `ContextWindowSize` advertises the model's context window for the executor's server-limit proximity diagnostic on each LLM call. `VulnerableOutputs()` — part of the `agent.ContextManager` interface — feeds the executor's pre-compaction nudge: a context-pressure warning listing tool outputs about to be pruned.
 
 ## Related Specs
 
 - [compaction.md](compaction.md) — strategy details, pruning, history mutation
-- [blackboard.md](blackboard.md) — inter-step shared state
-- [../orchestration/executor.md](../orchestration/executor.md) — the executor drives threshold-gated compaction each iteration
-- [../orchestration/conductor.md](../orchestration/conductor.md) — wires the ContextManager per run; `CompactOnStart` forces one compaction pass before the first LLM call
 - [../prompt-building.md](../prompt-building.md) — `CacheBreakMarker` and provider-level prompt caching

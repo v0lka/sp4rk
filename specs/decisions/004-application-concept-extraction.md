@@ -4,6 +4,8 @@
 
 Accepted
 
+> **Path note (post-fl1nt extraction):** the general primitives this record says the framework retains were extracted with their packages into the fl1nt module (`github.com/v0lka/fl1nt/{llm,tools,memory,skills,prompt,security,pathutil,safeio,sysproc,strutil,appendcodec,ignore,oneshot,agents}`); the extraction is recorded in ADR-001. sp4rk now ships only the engine packages (`agent`, `agent/reflector`, `agent/router`, `orchestration`, `planner`, `embedding`) plus the root package. The decision and rationale below are retained as the historical record.
+
 ## Context
 
 For sp4rk to be a genuinely reusable agent-execution framework, it must contain only concepts that belong to *general agent building*. During its evolution, several application-specific concerns had crept into the framework layer. Architectural review identified that they violated two framework constraints:
@@ -29,7 +31,7 @@ Remove all application-specific concepts from sp4rk. An **embedding application 
 - **ask-user UI types** (`AskUserQuestion`, `AskUserRequest`, `AskUserResponse`, `AskUserAnswer`, `AskUserOption`, `AskUserFunc`) and the `ask_user` tool implementation are removed from the framework tools package. They describe a host-specific UI protocol; an embedding application defines its own interaction types.
 - The framework's environment-formatting helpers are decoupled from any host mode concept: they accept explicit `EnvFormatOptions` instead of reading a host-specific "no project" flag from context.
 
-The framework retains only general agent-building primitives: the executor, LLM providers/router/registry, tool registry, memory/compaction, orchestration engine, skills, MCP gateway, planner, reflector, prompt building, embeddings, path utilities, and security.
+The framework retains only general agent-building primitives: the executor, LLM providers/router/registry, tool registry, memory/compaction, orchestration engine, skills, MCP gateway, planner, reflector, prompt building, embeddings, path utilities, and security. (After the later fl1nt extraction these primitives live in that module — see the path note above — while sp4rk keeps the executor and the other engine packages.)
 
 ## Consequences
 

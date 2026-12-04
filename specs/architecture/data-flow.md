@@ -27,7 +27,7 @@ sp4rk root orchestration layer (TaskBuilder, in the root package)
   │      (* MatchedTools is populated only when semantic tool selection is enabled.)
   │
   ├─ 2. PLAN: planner.Planner.Plan → Plan (DAG of PlanSteps)
-  │      → events: PlanGenerated(stepCount, steps) via orchestration.Events
+  │      → events: OnPlanGenerated(stepCount, steps) via orchestration.Events
   │      → blackboard: bb.SetPlan(plan)
   │
   ├─ 3. EXECUTE: for each ready step (in DAG order):
@@ -107,14 +107,18 @@ type Step struct {
     Thought          string
     ReasoningContent string
     ReasoningItems   []llm.ReasoningItem
+    ThinkingBlocks   []llm.ThinkingBlock   // Anthropic thinking round-trip
     Action           llm.ToolCall
     Observation      string
     IsError          bool
-    IsUntrusted      bool
+    ErrorKind        ToolErrorKind         // typed error class of the result
     TokensUsed       int
     UserNudge        string
     ResponseGroup    int64
+    IsUntrusted      bool
     CacheHash        string
+    Images           []llm.ContentBlock    // multimodal tool result (ADR-015)
+    MutationEpoch    int                   // history-mutation epoch marker
 }
 ```
 
@@ -187,7 +191,7 @@ The `Executor` is **not** thread-safe for concurrent loops on the same instance.
 
 ## Event Flow
 
-The `Events` interface (in `github.com/v0lka/sp4rk/agent`) is the engine's only channel for streaming lifecycle updates. The host application supplies an implementation; `NoopEvents` is the no-op default. Assistant-text streaming is opt-in (`agent.WithStreaming(true)` / `ConductorConfig.Streaming` / the fluent `.Streaming(true)`): when enabled, `AssistantChunk` carries each incremental LLM text delta as it arrives; otherwise it carries the full assistant text once, at finalization. `AssistantDone` is emitted exactly once per assistant response that ends the loop (implicit finish): a response that ends in tool calls delivers its streamed deltas — or nothing, when streaming is off — without an `AssistantDone` terminator, and the following response opens a fresh assistant text sequence. Both events are suppressed when `suppressAssistantEvents` is set.
+The `Events` interface (in `github.com/v0lka/sp4rk/agent`) is the engine's only channel for streaming lifecycle updates. The host application supplies an implementation; `NoopEvents` is the no-op default. Assistant-text streaming is opt-in (`agent.WithStreaming(true)` / `ConductorConfig.Streaming` / the fluent `.Streaming(true)`): when enabled, `AssistantChunk` carries each incremental LLM text delta as it arrives; otherwise it carries the full assistant text once, at finalization. `AssistantDone` is emitted exactly once per assistant response that ends the loop (implicit finish): a response that ends in tool calls delivers its streamed deltas — or nothing, when streaming is off — without an `AssistantDone` terminator; the stream state is reset only when `AssistantDone` is emitted (an implicit finish) or at Run exit, so a streaming consumer sees the deltas of successive tool-call turns accumulate into one live sequence — a later response does not itself open a fresh sequence. Both events are suppressed when `suppressAssistantEvents` is set.
 
 ```
 Executor / Conductor / SubAgent (via Events interface)

@@ -107,7 +107,7 @@ type Checkpointer interface {
 }
 ```
 
-`CheckpointedBlackboard` wraps a `MapBlackboard` and persists every write through a `Checkpointer`. All persistence calls are **best-effort**: errors are logged but do not propagate, and operations run on a single background worker goroutine with a timeout and panic recovery, so a slow or panicking backend cannot hang the agent. `SetOnChanged(fn)` invokes a callback after successful writes; `SetPersistContext(ctx)` overrides the context used for background persistence calls (defaults to `context.Background()`); `ID()` returns the checkpoint identifier; `Shutdown()` closes the persistence channel and waits for the worker (always call this to prevent goroutine leaks).
+`CheckpointedBlackboard` wraps a `MapBlackboard` and persists every write through a `Checkpointer`. All persistence calls are **best-effort**: errors are logged but do not propagate; operations are enqueued on a single background worker goroutine with a timeout and panic recovery, and each write waits for its own result for at most the per-operation persistence timeout (default **5s**) before giving up, so a slow or panicking backend cannot hang the agent. `SetOnChanged(fn)` invokes a callback after successful writes; `SetPersistContext(ctx)` overrides the context used for background persistence calls (defaults to `context.Background()`); `ID()` returns the checkpoint identifier; `Shutdown()` closes the persistence channel and waits for the worker (always call this to prevent goroutine leaks).
 
 `RestoreBlackboard(ctx, id, cp, logger, timeout, opts)` loads state from a `Checkpointer` and hydrates a fresh `CheckpointedBlackboard` (returns `nil, nil` when the checkpoint does not exist). When no `Checkpointer` is configured, persistence is disabled.
 
@@ -130,7 +130,7 @@ type Checkpointer interface {
 - Attachment reads return defensive copies; `GetAttachments` returns `nil` when no attachments are stored.
 - `RemoveAttachment` zeroes the removed slot so a removed attachment's `MarkdownContent` is eligible for garbage collection.
 - `StepResult` writes defensively copy the `Steps` trajectory on both write and read (no aliasing with the caller's `Steps` slice — one level deep; nested slice fields inside a `Step` remain shared, so step contents must be treated as immutable); writing a step ID that already has a result replaces the previous result — pause/resume and re-execution paths rely on the latest execution's result winning
-- `CheckpointedBlackboard` persistence is best-effort and never blocks the agent on a slow backend.
+- `CheckpointedBlackboard` persistence is best-effort — failures are logged, never propagated — and cannot hang the agent: each write waits on the background worker for at most the per-operation persistence timeout (default **5s**, `defaultPersistenceTimeout`), after which the operation is abandoned and the caller continues.
 - `Shutdown()` is idempotent (`sync.Once`); its drain wait is bounded by a 30-second grace period, after which a stuck worker is abandoned and logged.
 
 ## Related Specs

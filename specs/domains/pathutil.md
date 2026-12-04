@@ -1,6 +1,6 @@
 # Path Utilities
 
-> **Moved to fl1nt**: the implementation this document describes lives in the [fl1nt](https://github.com/v0lka/fl1nt) module (package `github.com/v0lka/fl1nt/pathutil`) since the fl1nt-extraction release window №1; sp4rk requires the published module and keeps only a temporary source-compatibility bridge for the historical spellings. **The canonical spec lives in the fl1nt spec system** since release window №3 (the spec split): [fl1nt/specs/domains/pathutil.md](https://github.com/v0lka/fl1nt/blob/main/specs/domains/pathutil.md). This document is retained as the sp4rk-side pointer and historical origin.
+> **Moved to fl1nt**: the implementation this document describes lives in the [fl1nt](https://github.com/v0lka/fl1nt) module (package `github.com/v0lka/fl1nt/pathutil`) since the fl1nt-extraction release window №1; sp4rk requires the published module and keeps only a temporary source-compatibility bridge for the historical spellings. **The canonical spec lives in the fl1nt spec system** since release window №3 (the spec split): [fl1nt/specs/domains/pathutil.md](https://github.com/v0lka/fl1nt/blob/main/specs/domains/pathutil.md). This document is retained as the sp4rk-side pointer and historical origin. File paths in this document are relative to the fl1nt module root.
 
 ## Role
 
@@ -8,7 +8,7 @@ Reusable filesystem-path algorithms with no knowledge of any application's direc
 
 ## Key Files
 
-- `github.com/v0lka/sp4rk/pathutil/pathutil.go` - the entire exported surface: `IsWithinPath`, `IsWithinPathFold`, `SplitPathComponents`, `DetectCaseInsensitive`, `ResolveExistingPrefix`, `CollapseDuplicateComponents`
+- `pathutil/pathutil.go` - the entire exported surface: `IsWithinPath`, `IsWithinPathFold`, `SplitPathComponents`, `DetectCaseInsensitive`, `ResolveExistingPrefix`, `CollapseDuplicateComponents`
 
 ## Behavior
 
@@ -16,7 +16,7 @@ Reusable filesystem-path algorithms with no knowledge of any application's direc
 
 **Component splitting (`SplitPathComponents`).** Splits a cleaned absolute path into non-empty components, stripping the volume prefix and root separator. Splitting follows the platform's separator RULES: on Windows both `\` and `/` separate, so forward-slash spellings yield the same components as backslash ones; on unix a backslash is an ordinary filename byte.
 
-**Case-sensitivity probe (`DetectCaseInsensitive`).** Probes whether the filesystem at dir folds letter case, by creating a uniquely-named mixed-case temporary file and checking whether the opposite-cased name resolves to it. Results are memoized per probed directory for the process lifetime (including failures), and the probe runs at most once per directory under a mutex. When dir does not exist or is not writable, the probe climbs to the nearest existing ancestor; if none is usable it returns `false` — the fail-safe default, since a wrong "case-insensitive" answer can turn a non-local path into a "local" one.
+**Case-sensitivity probe (`DetectCaseInsensitive`).** Probes whether the filesystem at dir folds letter case, by creating a uniquely-named mixed-case temporary file and checking whether the opposite-cased name resolves to it. Results are memoized per probed directory for the process lifetime (including failures), and the probe runs at most once per directory under a mutex. When dir does not exist, the probe climbs to the nearest existing ancestor; writability is not pre-checked — a non-writable ancestor simply fails the probe, whose `false` result is then memoized for that directory. If no existing directory is found at all it returns `false` — the fail-safe default, since a wrong "case-insensitive" answer can turn a non-local path into a "local" one.
 
 **Symlink resolution (`ResolveExistingPrefix`).** Resolves symlinks on the longest existing prefix of path and joins the raw non-existent suffix back, so partially-existing paths are still symlink-checked. The climb cuts raw components without cleaning, so `symlink/..` sequences survive to the next resolution attempt — cleaning there would erase the link before it resolves. The resolved prefix is joined to the raw remainder through `filepath.Join`, whose single Clean is safe because everything in the resolved prefix is a real directory by construction, so it matches what the OS would do with the remaining components. Permission errors and relative paths at their top return the input unchanged.
 
@@ -33,10 +33,9 @@ Reusable filesystem-path algorithms with no knowledge of any application's direc
 - The separator-terminated prefix test always rejects a prefix-only sibling whose name merely starts with the parent's last component (`/usr` vs `/us`).
 - `CollapseDuplicateComponents` is pure: it never touches the filesystem and never alters a spelling beyond removing duplicated components — separator style, volume prefix, and dot-bearing spellings are always preserved exactly as written.
 - `DetectCaseInsensitive` creates its probe file at most once per directory per process, always removes it before returning, and returns `false` whenever it cannot obtain a trustworthy answer.
-- The package imports only the standard library; it never imports higher engine layers.
+- The package imports only the standard library; it never imports another package from this module.
 
 ## Related Specs
 
 - [safeio.md](safeio.md) - `MkdirAllRealWithin` resolves its containment boundary through `ResolveExistingPrefix` and `IsWithinPath`
-- [Skills](skills.md) - `SafeResolvePath` resolves the joined resource path through `ResolveExistingPrefix` and verifies containment with `IsWithinPath`
-- [Architecture Layers](../architecture/layers.md) - pathutil is a leaf utility package; the import rule keeps it free of upward dependencies
+- [Skills](skills.md) - `SafeResolvePath` resolves the joined resource path through `ResolveExistingPrefix` and verifies containment with the case-aware `tools.IsWithinRoot` (which delegates to `IsWithinPathFold` or `IsWithinPath` according to the session flag), falling back to `IsWithinPath` when no context is supplied

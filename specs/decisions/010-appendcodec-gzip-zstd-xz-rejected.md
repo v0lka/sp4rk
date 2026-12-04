@@ -19,8 +19,7 @@ that is later appended through, and symlinks and non-regular files are
 refused (via `safeio.OpenFileNoFollow`). The link-safety half — the refusal
 of a final-component symlink — holds on both platforms: unix via
 `O_NOFOLLOW` (ELOOP), Windows via `FILE_FLAG_OPEN_REPARSE_POINT` and the
-post-open reparse-point classification (the same ELOOP contract; the safeio
-Windows parity note has been closed by `safeio/windows-nofollow`). The
+post-open reparse-point classification (the same ELOOP contract). The
 TOCTOU closure — inspection through the same
 descriptor that is appended through — holds on both platforms.
 

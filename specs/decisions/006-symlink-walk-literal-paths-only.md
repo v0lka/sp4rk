@@ -19,7 +19,7 @@ The symlink walk is a **pure literal-path extractor**:
 - `DetectSymlinksInToolInput` returns `(inside, outside)` only — the `suspicious` flag is gone. Shell commands contribute their literal paths (unquoted, single-quoted, double-quoted literals); dynamic parts contribute nothing and never escalate.
 - `FormatSymlinkReasoning` formats traversals only.
 - `ReasonCodeSymlinkSuspicious` stays in the published reason-code contract (wire stability; the `unresolvable_path_token` precedent) but nothing fires it.
-- `shellEnvBindings.go`, the shell-path resolvers in `shellpaths.go`, and their tests are deleted. The three helpers other packages still use (`isASCIILetter`, `isPathComponentChar`, `isPureSeparatorRunToken`) moved to their consumers (`shellanalysis.go`, `judge.go`).
+- `shellEnvBindings.go`, the shell-path resolvers in `shellpaths.go`, and their tests are deleted. The three helpers other packages still use moved to their consumers: `isASCIILetter` to `shellanalysis.go`, and `isPathComponentChar`/`isPureSeparatorRunToken` to `pathextract.go`.
 
 ## Consequences
 

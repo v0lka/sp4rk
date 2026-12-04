@@ -4,6 +4,8 @@
 
 Accepted
 
+> **Path note (post-fl1nt extraction):** the skills and MCP subsystems this record places "inside sp4rk" now live in the fl1nt module — `github.com/v0lka/fl1nt/skills` and `github.com/v0lka/fl1nt/tools/mcp` (the primitive extraction is recorded in ADR-001 and ADR-004). The decision and rationale below are retained as the historical record.
+
 ## Context
 
 sp4rk ships two integration subsystems that an embedding application may or may not use: a **SkillManager** that discovers portable markdown skill documents from the filesystem, and an **MCP gateway** that connects to external Model Context Protocol servers and exposes their tools. Both raise the same architectural question: do they belong in the reusable framework, or are they host-application concerns?
@@ -20,14 +22,14 @@ The MCP gateway depends on:
 - Environment-variable expansion for server configuration.
 - Schema sanitization (stripping source-specific parameters from tool schemas so the LLM never sees them, via the `SchemaSanitizer` hook).
 
-A earlier position held that these were application-level integrations that should live above the framework, because skills needed orchestration-level context and the gateway needed policy enforcement the framework "did not model." That position was abandoned once the coupling was resolved through interface indirection rather than relocation: skills use context values for per-session activation, and the MCP gateway registers through the standard sp4rk tool registry.
+A earlier position held that these were application-level integrations that should live above the framework, because skills needed orchestration-level context and the gateway needed policy enforcement the framework "did not model." That position was abandoned once the coupling was resolved through interface indirection rather than relocation: skills use context values for per-session activation, and the MCP gateway registers through the standard tool registry (`fl1nt/tools`).
 
 ## Decision
 
-The SkillManager and the MCP gateway live **inside sp4rk**:
+The SkillManager and the MCP gateway live **inside the shared primitive module** (sp4rk at decision time, the fl1nt module since the extraction):
 
-- `github.com/v0lka/sp4rk/skills` — `SkillManager` discovers skills from a prioritized list of directories (`NewSkillManager(dirs []string, logger)`), parses each `SKILL.md`, and exposes `List`/`Get`/`SkillPath`. Skills with the same name in a higher-priority directory override lower-priority ones.
-- `github.com/v0lka/sp4rk/tools/mcp` — the `Gateway` manages connections to multiple MCP servers. `Gateway.RegisterTools(registry *tools.ToolRegistry)` registers every discovered MCP tool (wrapped to implement `tools.Tool`) into the standard tool registry with `SourceCategoryMCP`.
+- `github.com/v0lka/fl1nt/skills` — `SkillManager` discovers skills from a prioritized list of directories (`NewSkillManager(dirs []string, logger)`), parses each `SKILL.md`, and exposes `List`/`Get`/`SkillPath`. Skills with the same name in a higher-priority directory override lower-priority ones.
+- `github.com/v0lka/fl1nt/tools/mcp` — the `Gateway` manages connections to multiple MCP servers. `Gateway.RegisterTools(registry *tools.ToolRegistry)` registers every discovered MCP tool (wrapped to implement `tools.Tool`) into the standard tool registry with `SourceCategoryMCP`.
 
 The framework owns the discovery, parsing, and registration mechanics. The **host application** only *wires* them into the orchestration cycle: it constructs the `SkillManager`, activates skills per session (via context values), constructs and starts the `Gateway`, and calls `RegisterTools` so MCP tools become available to the executor. Policy enforcement, per-session activation, and lifecycle are the host's responsibility; the registry's fail-closed policy enforcement applies to MCP tools exactly as it does to built-in tools.
 
@@ -42,7 +44,7 @@ The framework owns the discovery, parsing, and registration mechanics. The **hos
 
 **Negative:**
 
-- sp4rk carries the `mcp-go` dependency (and the shell-parser dependency in the tools package, see [003-shell-parser-symlink-detection.md](003-shell-parser-symlink-detection.md)). Consumers that never use MCP still pull it into their module graph.
+- the shared primitive module (today fl1nt) carries the `mcp-go` dependency (and the shell-parser dependency in its tools package, see [003-shell-parser-symlink-detection.md](003-shell-parser-symlink-detection.md)). Consumers that never use MCP still pull it into their module graph.
 - Adding a new MCP feature or skill capability touches framework packages, which are now part of a separately versioned module.
 - The host must still implement per-session activation and lifecycle wiring; the framework provides the building blocks, not the orchestration policy.
 
@@ -54,6 +56,6 @@ The framework owns the discovery, parsing, and registration mechanics. The **hos
 
 ## Related
 
-- [001-separate-module.md](001-separate-module.md) — these packages are part of the `github.com/v0lka/sp4rk` module boundary.
+- [001-separate-module.md](001-separate-module.md) — these packages now sit on the `github.com/v0lka/fl1nt` side of the module boundary; sp4rk requires them through that module rather than declaring them at its root.
 - [004-application-concept-extraction.md](004-application-concept-extraction.md) — frames which concerns belong in sp4rk versus the host.
 - [../contracts/tools.md](../contracts/tools.md) — the `ToolRegistry` the MCP gateway registers into, and the policy/untrusted classification that applies to MCP tools.

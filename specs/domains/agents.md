@@ -1,16 +1,16 @@
 # Subagent Profiles
 
-> **Moved to fl1nt**: the implementation this document describes lives in the [fl1nt](https://github.com/v0lka/fl1nt) module (package `github.com/v0lka/fl1nt/agents`) since the fl1nt-extraction release window №1; sp4rk requires the published module and keeps only a temporary source-compatibility bridge for the historical spellings. **The canonical spec lives in the fl1nt spec system** since release window №3 (the spec split): [fl1nt/specs/domains/agents.md](https://github.com/v0lka/fl1nt/blob/main/specs/domains/agents.md). This document is retained as the sp4rk-side pointer and historical origin.
+> **Moved to fl1nt**: the implementation this document describes lives in the [fl1nt](https://github.com/v0lka/fl1nt) module (package `github.com/v0lka/fl1nt/agents`) since the fl1nt-extraction release window №1; sp4rk requires the published module and keeps only a temporary source-compatibility bridge for the historical spellings. **The canonical spec lives in the fl1nt spec system** since release window №3 (the spec split): [fl1nt/specs/domains/agents.md](https://github.com/v0lka/fl1nt/blob/main/specs/domains/agents.md). This document is retained as the sp4rk-side pointer and historical origin. File paths in this document are relative to the fl1nt module root.
 
 ## Purpose
 
-Discovery, parsing, and management of **Subagent Profiles** — `AGENT.md` documents that declare specialized subagent personas and tool budgets. A Subagent Profile is to a delegated subagent what a [Skill](skills.md) is to an activated skill: a named, directory-scoped declaration whose YAML frontmatter carries metadata and whose markdown body is the agent's core directive (the system prompt applied when a subagent is launched under that profile). `AgentManager` discovers profiles from configured directories, parses them, and serves their metadata/bodies. The package is intentionally self-contained — stdlib + `yaml.v3` + `log/slog` plus the leaf `sp4rk/safeio` read-hardening helper, with no engine imports beyond that leaf — and mirrors the `skills` package's Manager/Parser design.
+Discovery, parsing, and management of **Subagent Profiles** — `AGENT.md` documents that declare specialized subagent personas and tool budgets. A Subagent Profile is to a delegated subagent what a [Skill](skills.md) is to an activated skill: a named, directory-scoped declaration whose YAML frontmatter carries metadata and whose markdown body is the agent's core directive (the system prompt applied when a subagent is launched under that profile). `AgentManager` discovers profiles from configured directories, parses them, and serves their metadata/bodies. The package is intentionally self-contained — stdlib + `yaml.v3` + `log/slog` plus the leaf `fl1nt/safeio` read-hardening helper, with no engine imports beyond that leaf — and mirrors the `skills` package's Manager/Parser design.
 
 ## Key Files
 
-- `github.com/v0lka/sp4rk/agents` — `AgentManager`, `NewAgentManager`, `Scan`, `List`, `Get`
-- `github.com/v0lka/sp4rk/agents` (parsing) — `ParseAgent`, `ParseError`, `parseFrontmatter`
-- `github.com/v0lka/sp4rk/agents` (types) — `Agent`, `AgentMetadata`, `AgentDescriptor`, `ToolPreference`, `ToolPreferenceWithError`, `RequiredSkills`, `ToolGroupTokens`, `NormalizeToolGroupToken`
+- `agents/manager.go` — `AgentManager`, `NewAgentManager`, `Scan`, `List`, `Get`
+- `agents/parser.go` — `ParseAgent`, `ParseError`, `parseFrontmatter`
+- `agents/types.go` — `Agent`, `AgentMetadata`, `AgentDescriptor`, `ToolPreference`, `ToolPreferenceWithError`, `RequiredSkills`, `ToolGroupTokens`, `NormalizeToolGroupToken`
 
 ## Core Types
 
@@ -119,14 +119,12 @@ When a subagent is launched under a named profile, the execution layer applies t
 | `Tools` (`ToolPreferenceWithError`) | the subagent's tool-group budget; validation errors abort preference resolution rather than widening access |
 | `Skills` (`RequiredSkills`) | the skill names the launched subagent must have activated; validation errors fail the profile rather than silently dropping skills |
 | `MaxSteps` | the ReAct iteration cap (0/absent → derived from task complexity) |
-| `Model` | forced via `agent.NewModelProviderOverrideCaller` (pins `req.Provider` + `req.Model` per call — see the router contract and [ADR-012](../decisions/012-per-request-provider-override.md)); the legacy model-only `agent.NewModelOverrideCaller` is kept and delegates with an empty provider. Carried on `AgentDescriptor.Model` for discovery-time visibility |
+| `Model` | a per-agent model override, carried on `AgentDescriptor.Model` for discovery-time visibility; the executing engine pins `req.Provider`/`req.Model` on the profile's calls (see the [LLM router contract](../contracts/llm-providers.md) — `req.Model` is only filled when empty, and a non-empty `req.Provider` routes to the named configured provider) |
 | `AllowRedelegate` | whether the subagent may launch further subagents |
 | `Hidden` | discovery visibility only (does not affect invocation) |
 | `Color` | UI badge accent (host/UI concern) |
 
-`NewModelProviderOverrideCaller(inner LLMCaller, provider, model string)` pins `req.Provider` and/or `req.Model` on every call; each override applies independently and only when non-empty, and both empty returns `inner` unchanged, so the override applies conditionally without callers branching on it. It relies on the [LLM router contract](../contracts/llm-providers.md) that `req.Model` is only filled when empty — setting it beforehand bypasses the router's active-model selection for that caller — and that a non-empty `req.Provider` routes the call to the named configured provider (unknown name: immediate non-retryable error, zero attempts; see [ADR-012](../decisions/012-per-request-provider-override.md)). A caller whose model is pinned is immune to a mid-task `SetModel`; a provider-only pin (empty model) keeps routing to the named provider but its model keeps tracking the router's active model. `NewModelOverrideCaller(inner LLMCaller, model string)` is the legacy model-only form and never touches provider routing.
-
-A plan step targets a profile via the `PlanStep.Agent` field (see [orchestration/planner.md](orchestration/planner.md)); the name is resolved by the execution layer (e.g. the Conductor's agent resolver).
+The delegating runtime binds a profile name to `AgentManager.Get(name)` and applies the returned fields to the subagent it launches. This package never references a plan, task, or session type — it only discovers, parses, and serves profiles.
 
 ## Invariants
 
@@ -142,7 +140,7 @@ A plan step targets a profile via the `PlanStep.Agent` field (see [orchestration
 
 ## Configuration
 
-`NewAgentManager(dirs []string, logger)` takes discovery directories in priority order (highest first). A nil logger is tolerated and falls back to a default text handler. The host wires the manager and resolves profile names to profiles at execution time — the SDK's `AgentManager` only discovers/parses/serves; launching a subagent under a profile, applying its model/tools/max-steps, and enforcing `allow-redelegate` are execution-layer concerns (see [orchestration/subagents.md](orchestration/subagents.md)).
+`NewAgentManager(dirs []string, logger)` takes discovery directories in priority order (highest first). A nil logger is tolerated and falls back to a default text handler. The host wires the manager and resolves profile names to profiles at execution time — the SDK's `AgentManager` only discovers/parses/serves; launching a subagent under a profile, applying its model/tools/max-steps, and enforcing `allow-redelegate` are execution-layer concerns.
 
 ## Extension Points
 
@@ -154,6 +152,4 @@ A plan step targets a profile via the `PlanStep.Agent` field (see [orchestration
 
 - [skills.md](skills.md) — the sibling package whose Manager/Parser design this mirrors
 - [safeio.md](safeio.md) — read hardening behind AGENT.md reads
-- [orchestration/subagents.md](orchestration/subagents.md) — the delegated-execution primitive a profile configures
-- [orchestration/planner.md](orchestration/planner.md) — `PlanStep.Agent` targets a profile
-- [../contracts/llm-providers.md](../contracts/llm-providers.md) — the model-override router contract `NewModelOverrideCaller` relies on
+- [../contracts/llm-providers.md](../contracts/llm-providers.md) — the router contract the executing engine's model pin relies on

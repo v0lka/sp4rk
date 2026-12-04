@@ -14,7 +14,7 @@ execution*: a verification driver pointed at code outside the trusted session
 roots — `npx vitest run /tmp/debug.test.ts`,
 `./node_modules/.bin/vitest run /tmp/x.test.ts` — carried no dedicated reason.
 
-flowsh (v0.4.0 at decision time; go.mod pins v0.8.0 today; `bind/runner.go`)
+flowsh (v0.4.0 at decision time; the dependency version is pinned in `go.mod`; `bind/runner.go`)
 resolves package runners and
 `node_modules/.bin` wrappers onto the driven binary's knowledge-base signature.
 Those calls therefore became bounded — they no longer fell to the C6 unbounded
@@ -25,7 +25,10 @@ Criterion") specifies the change; this ADR records the sp4rk half.
 ## Decision
 
 Add the exec-scope criterion C10, `command_exec_outside_roots`, and bump the
-digest schema to `sp4rk-shell-analysis/v4`.
+digest schema (at decision time `sp4rk-shell-analysis/v4`; after the fl1nt
+extraction the contract was re-baselined in the primitives module and the
+shipped tag is `ShellDigestSchemaVersion = "fl1nt-shell-analysis/v1"` in
+`fl1nt/tools/shellanalysis.go`).
 
 - C10 fires when a directly performed `KindCodeExec`/`KindProcSpawn` effect has
   a path-shaped, resolvable target outside every session root — the exec

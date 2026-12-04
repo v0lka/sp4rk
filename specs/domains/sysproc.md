@@ -1,6 +1,6 @@
 # Child-Process Containment
 
-> **Moved to fl1nt**: the implementation this document describes lives in the [fl1nt](https://github.com/v0lka/fl1nt) module (package `github.com/v0lka/fl1nt/sysproc`) since the fl1nt-extraction release window №1; sp4rk requires the published module and keeps only a temporary source-compatibility bridge for the historical spellings. **The canonical spec lives in the fl1nt spec system** since release window №3 (the spec split): [fl1nt/specs/domains/sysproc.md](https://github.com/v0lka/fl1nt/blob/main/specs/domains/sysproc.md). This document is retained as the sp4rk-side pointer and historical origin.
+> **Moved to fl1nt**: the implementation this document describes lives in the [fl1nt](https://github.com/v0lka/fl1nt) module (package `github.com/v0lka/fl1nt/sysproc`) since the fl1nt-extraction release window №1; sp4rk requires the published module and keeps only a temporary source-compatibility bridge for the historical spellings. **The canonical spec lives in the fl1nt spec system** since release window №3 (the spec split): [fl1nt/specs/domains/sysproc.md](https://github.com/v0lka/fl1nt/blob/main/specs/domains/sysproc.md). This document is retained as the sp4rk-side pointer and historical origin. File paths in this document are relative to the fl1nt module root.
 
 ## Role
 
@@ -8,10 +8,10 @@ Cross-platform child-process containment helpers: console-window suppression on 
 
 ## Key Files
 
-- `github.com/v0lka/sp4rk/sysproc/doc.go` - package contract: the console-flash problem, the orphaned-grandchild problem, and the assign-after-Start model
-- `github.com/v0lka/sp4rk/sysproc/sysproc_unix.go` - non-Windows builds: `HideConsole` no-op, `SetProcessGroup` (`Setpgid`), `KillTree` (process-group `SIGKILL`), `AssignKillOnCloseJob` no-op
-- `github.com/v0lka/sp4rk/sysproc/sysproc_windows.go` - Windows builds: `HideConsole` (`CREATE_NO_WINDOW`), `SetProcessGroup` no-op, `KillTree` (bounded `taskkill /T /F`)
-- `github.com/v0lka/sp4rk/sysproc/job_windows.go` - `AssignKillOnCloseJob` (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` via `golang.org/x/sys/windows`) and `ErrProcessNotStarted`
+- `sysproc/doc.go` - package contract: the console-flash problem, the orphaned-grandchild problem, and the assign-after-Start model
+- `sysproc/sysproc_unix.go` - non-Windows builds: `HideConsole` no-op, `SetProcessGroup` (`Setpgid`), `KillTree` (process-group `SIGKILL`), `AssignKillOnCloseJob` no-op
+- `sysproc/sysproc_windows.go` - Windows builds: `HideConsole` (`CREATE_NO_WINDOW`), `SetProcessGroup` no-op, `KillTree` (bounded `taskkill /T /F`)
+- `sysproc/job_windows.go` - `AssignKillOnCloseJob` (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` via `golang.org/x/sys/windows`) and `ErrProcessNotStarted`
 
 ## Behavior
 
@@ -33,10 +33,12 @@ Cross-platform child-process containment helpers: console-window suppression on 
 
 - Every function is callable on every platform without build tags: the no-op builds exist precisely so callers apply containment unconditionally.
 - `HideConsole` and `AssignKillOnCloseJob` never mutate an already-started process's creation attributes — they configure before `Start` or attach after it, never both.
-- The Job Object's `BREAKAWAY_OK` limit is intentionally absent: member processes' descendants inherit job membership.
+- The Job Object's `JOB_OBJECT_LIMIT_BREAKAWAY_OK` limit is intentionally absent: member processes' descendants inherit job membership.
 - The returned cleanup is idempotent and concurrency-safe: the job handle closes exactly once, and error paths never leak it.
 - `HideConsole` itself is stdlib-only; the Job-Object helper's `golang.org/x/sys/windows` dependency stays confined to `//go:build windows` files, keeping the non-Windows build free of it.
 
 ## Related Specs
 
-- [Architecture Layers](../architecture/layers.md) - sysproc is a leaf utility package (stdlib plus `golang.org/x/sys` on Windows); the import rule keeps it free of upward dependencies
+- [MCP gateway](tool-system/mcp-gateway.md) - the stdio server lifecycle whose process trees these helpers contain
+- [Security](https://github.com/v0lka/fl1nt/blob/main/specs/domains/security.md) - the containment floor this domain contributes to
+

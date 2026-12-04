@@ -1,18 +1,20 @@
 # Append-Safe Log Codecs
 
-> **Moved to fl1nt**: the implementation this document describes lives in the [fl1nt](https://github.com/v0lka/fl1nt) module (package `github.com/v0lka/fl1nt/appendcodec`) since the fl1nt-extraction release window №1; sp4rk requires the published module and keeps only a temporary source-compatibility bridge for the historical spellings. **The canonical spec lives in the fl1nt spec system** since release window №3 (the spec split): [fl1nt/specs/domains/appendcodec.md](https://github.com/v0lka/fl1nt/blob/main/specs/domains/appendcodec.md). This document is retained as the sp4rk-side pointer and historical origin.
+> **Moved to fl1nt**: the implementation this document describes lives in the [fl1nt](https://github.com/v0lka/fl1nt) module (package `github.com/v0lka/fl1nt/appendcodec`) since the fl1nt-extraction release window №1; sp4rk requires the published module and keeps only a temporary source-compatibility bridge for the historical spellings. **The canonical spec lives in the fl1nt spec system** since release window №3 (the spec split): [fl1nt/specs/domains/appendcodec.md](https://github.com/v0lka/fl1nt/blob/main/specs/domains/appendcodec.md). This document is retained as the sp4rk-side pointer and historical origin. File paths in this document are relative to the fl1nt module root.
 
 ## Role
 
 Append-safe compression codecs for rotation-style logs: `OpenAppend` returns an `io.WriteCloser` whose every completed `Write` is a decodable prefix of the file — visible to any concurrent reader and recoverable after a crash-before-Close — while appending onto an existing gzip/zstd stream as a valid multi-member / multi-frame continuation.
 
+The codec set is deliberately limited to gzip and zstd. xz was rejected because `github.com/ulikunitz/xz` has no usable `Flush` on its write path and therefore cannot honour the append contract (a record would not be decodable when `Write` returns).
+
 ## Key Files
 
-- `github.com/v0lka/sp4rk/appendcodec/appendcodec.go` - package contract, the `Codec` constants (`CodecNone`/`CodecGzip`/`CodecZstd`), and `ParseCodec`/`ErrUnknownCodec`
-- `github.com/v0lka/sp4rk/appendcodec/detect.go` - `DetectMagic` codec sniffing (`sniff`, `textPrefix`) through `safeio.OpenFileNoFollow`
-- `github.com/v0lka/sp4rk/appendcodec/writer.go` - `OpenAppend`, the refcounted shared-stream registry, `appendWriter`/`queuedWriter`, magic verification, zstd window clamping, and the error taxonomy (`ErrClosed`, `ErrMagicMismatch`, `ErrLocked`, `MagicMismatchError`)
-- `github.com/v0lka/sp4rk/appendcodec/lock_unix.go` - unix advisory lock (`flock(2)`, `LOCK_EX|LOCK_NB` via `golang.org/x/sys/unix`)
-- `github.com/v0lka/sp4rk/appendcodec/lock_windows.go` - Windows exclusive `LockFileEx` range lock on a beyond-EOF offset (2^63)
+- `appendcodec/appendcodec.go` - package contract, the `Codec` constants (`CodecNone`/`CodecGzip`/`CodecZstd`), `ParseCodec`/`ErrUnknownCodec`, and `Codec.String()` (the canonical lowercase name `ParseCodec` accepts)
+- `appendcodec/detect.go` - `DetectMagic` codec sniffing (`sniff`, `textPrefix`) through `safeio.OpenFileNoFollow`
+- `appendcodec/writer.go` - `OpenAppend`, the refcounted shared-stream registry, `appendWriter`/`queuedWriter`, magic verification, zstd window clamping (`MinWindowLog`/`MaxWindowLog`), and the error taxonomy (`ErrClosed`, `ErrMagicMismatch`, `ErrLocked`, `MagicMismatchError`)
+- `appendcodec/lock_unix.go` - unix advisory lock (`flock(2)`, `LOCK_EX|LOCK_NB` via `golang.org/x/sys/unix`)
+- `appendcodec/lock_windows.go` - Windows exclusive `LockFileEx` range lock on a beyond-EOF offset (`lockOffsetHigh` = `0x7FFFFFFF`, i.e. `0x7FFFFFFF_00000000` = 2^63 − 2^32)
 
 ## Behavior
 
@@ -33,11 +35,12 @@ Append-safe compression codecs for rotation-style logs: `OpenAppend` returns an 
 
 | Error | Raised when | Distinguish via |
 | ----- | ----------- | --------------- |
-| `ErrMagicMismatch` (`*MagicMismatchError` carries `Path`, `Codec`, `Magic`) | existing content cannot be appended to with the requested codec (gzip onto text, zstd onto gzip, a different codec onto a live stream) | `errors.Is` |
+| `ErrMagicMismatch` | existing content cannot be appended to with the requested codec (gzip onto text, zstd onto gzip), or a different codec is requested on a live stream | `errors.Is` (a magic conflict additionally carries a `*MagicMismatchError` with `Path`, `Codec`, `Magic` for `errors.As`) |
 | `ErrLocked` | the advisory lock is held by an open that cannot share the stream — another process, or a same-process alias that misses the registry; compressed codecs only | `errors.Is` |
 | `ErrClosed` | `Write` on a stream whose last handle already closed (per-handle before that: no error) | `errors.Is` |
-| `ErrUnknownCodec` | `ParseCodec` with an unknown name, or `OpenAppend`/`checkAppendMagic` with an undeclared codec value — before any filesystem side effect | `errors.Is` |
-| `*fs.PathError` | open/read/lock failures (missing file, `ELOOP` from `OpenFileNoFollow`, `safeio.ErrNotRegular`, environment lock failures) | wrapped verbatim |
+| `ErrUnknownCodec` | `ParseCodec` with an unknown name, or an undeclared codec value: `OpenAppend` rejects it before any filesystem side effect, and `checkAppendMagic` reports it for a path already opened | `errors.Is` |
+| `*fs.PathError` | open/read/lock failures (missing file, `ELOOP` from `OpenFileNoFollow`, environment lock failures) | wrapped verbatim |
+| `*safeio.NotRegularError` | a non-regular pre-existing target at the path (FIFO, socket, device, directory) | `errors.Is(err, safeio.ErrNotRegular)` |
 
 Open failures leave the file untouched; a magic conflict closes the descriptor and returns without writing.
 
@@ -55,5 +58,3 @@ Open failures leave the file untouched; a magic conflict closes the descriptor a
 ## Related Specs
 
 - [safeio.md](safeio.md) - the link-safe, non-blocking opens and the regularity guard every appendcodec open goes through
-- [ADR-010: appendcodec gzip/zstd, xz rejected](../decisions/010-appendcodec-gzip-zstd-xz-rejected.md) - the decision record behind the codec set (xz has no usable Flush)
-- [Architecture Layers](../architecture/layers.md) - appendcodec is a leaf utility package (stdlib, klauspost/compress, safeio); the import rule keeps it free of upward dependencies

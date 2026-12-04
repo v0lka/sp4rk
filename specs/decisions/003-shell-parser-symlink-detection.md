@@ -4,6 +4,8 @@
 
 Accepted
 
+> **Path note (post-fl1nt extraction):** the `tools` package this record adds the parser to now lives in the fl1nt module (`github.com/v0lka/fl1nt/tools`); the extraction is recorded in ADR-001 and ADR-004. The decision and rationale below are retained as the historical record.
+
 ## Context
 
 A shell-execution tool is among the most powerful capabilities an agent can be given. To prevent an agent from breaking out of its workspace by following symlinks (e.g. reading a target outside the workspace via a symlink created inside it), the tool needs to inspect bash commands and resolve the file-path arguments they reference.
@@ -14,14 +16,14 @@ Go's standard library does not include a shell parser. Writing one is non-trivia
 
 ## Decision
 
-Add `mvdan.cc/sh/v3/syntax` as a dependency of `github.com/v0lka/sp4rk/tools`. This library:
+Add `mvdan.cc/sh/v3/syntax` as a dependency of `github.com/v0lka/fl1nt/tools`. This library:
 
 - Is the de-facto standard shell parser for Go (used by staticcheck, shfmt, and gopls).
 - Parses POSIX Shell and Bash syntax per the POSIX/IEEE Std 1003.1 specification.
 - Provides an AST that enables reliable resolution of argument paths, distinguishing string literals from actual file arguments.
-- Is used exclusively in `github.com/v0lka/sp4rk/tools/symlink.go` for bash command traversal detection.
+- Is used exclusively in `tools/symlink.go` in the fl1nt module for bash command traversal detection.
 
-The dependency is confined to `github.com/v0lka/sp4rk/tools/symlink.go` — no other package in the module imports it.
+The dependency is confined to `tools/symlink.go` in the fl1nt module — no other package imports it.
 
 ## Consequences
 
@@ -34,8 +36,8 @@ The dependency is confined to `github.com/v0lka/sp4rk/tools/symlink.go` — no o
 
 **Negative:**
 
-- Adds a compile-time dependency from `github.com/v0lka/sp4rk/tools` on a third-party module. Breaking changes in `mvdan.cc/sh/v3` would require code updates in `symlink.go`.
-- `go.mod` gains a `require` directive. The module is otherwise dependency-light, so the supply-chain impact is bounded.
+- Adds a compile-time dependency from `github.com/v0lka/fl1nt/tools` on a third-party module. Breaking changes in `mvdan.cc/sh/v3` would require code updates in `symlink.go`.
+- `go.mod` gains a `require` directive — a direct one in the fl1nt module's `go.mod`, and an `// indirect` one in sp4rk's `go.mod` (which reaches the parser through fl1nt). The module is otherwise dependency-light, so the supply-chain impact is bounded.
 - The parser adds CPU cost to every shell-tool invocation with symlink detection enabled. This cost is negligible relative to process startup time (~1ms parse vs ~10ms `exec`).
 
 ## Alternatives Considered
@@ -50,5 +52,5 @@ The dependency is confined to `github.com/v0lka/sp4rk/tools/symlink.go` — no o
 
 ## Related
 
-- [001-separate-module.md](001-separate-module.md) — this dependency is part of `github.com/v0lka/sp4rk`'s explicit, auditable `go.mod`.
+- [001-separate-module.md](001-separate-module.md) — this dependency now ships in the extracted primitives module: `github.com/v0lka/fl1nt` requires `mvdan.cc/sh/v3` and sp4rk's `go.mod` carries it as an `// indirect` requirement through that module, so it is still pinned and auditable from sp4rk's `go.mod`.
 - [../contracts/tools.md](../contracts/tools.md) — the tool surface this security control protects.

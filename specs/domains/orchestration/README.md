@@ -2,19 +2,19 @@
 
 ## Purpose
 
-The orchestration domain turns a single ReAct agent loop into a multi-step, self-correcting execution engine. It provides the shared state container (the **Blackboard**), the plan data model (a DAG of steps), the single-loop task owner (the **Conductor**), request classification (the **Router**), plan generation (the **Planner**), failure analysis (the **Reflector**), and delegated parallel execution (**subagents**). Inside the Conductor, planning, decomposition, interaction, and reflection ride as tool calls (meta-tools) rather than structural pipeline phases; the SDK's root `TaskF`/`TaskBuilder` composes the plan-and-execute outer loop — planner, a Conductor per step, reflector — on top of these primitives for hosts that want an engine-provided pipeline (see [architecture/data-flow.md](../../architecture/data-flow.md)).
+The orchestration domain turns a single ReAct agent loop into a multi-step, self-correcting execution engine. It provides the shared state container (the **Blackboard**), the plan data model (a DAG of steps), the single-loop task owner (the **Conductor**), request classification (the **Router**), plan generation (the **Planner**), failure analysis (the **Reflector**), and delegated parallel execution (**subagents**). Inside the Conductor, planning, decomposition, interaction, and reflection ride as tool calls (meta-tools) rather than structural pipeline phases; the SDK's root `TaskF`/`TaskBuilder` composes the plan-and-execute outer loop — planner, one reusable Conductor driving each step, reflector — on top of these primitives for hosts that want an engine-provided pipeline (see [architecture/data-flow.md](../../architecture/data-flow.md)).
 
 ## Key Files
 
-- `github.com/v0lka/sp4rk/orchestration` — Conductor, ConductorConfig, Blackboard interface + MapBlackboard, Plan/PlanStep data model, ExecutionStatus/ExecutionResult, DAG utilities, Checkpointer persistence
+- `github.com/v0lka/sp4rk/orchestration` — Conductor, ConductorConfig, Blackboard interface + MapBlackboard, Plan/PlanStep data model, ExecutionStatus/ExecutionResult, DAG utilities, Checkpointer persistence, StepDumpTracker trajectory dumps
 - `github.com/v0lka/sp4rk/agent` — Executor (the ReAct loop primitive), Events, HITLHandler, FinishTool, RunSubAgent/RunSubAgentsParallel, trajectory + store context helpers
 - `github.com/v0lka/sp4rk/agent/router` — request classification (domain, complexity, skills; optional semantic tool matching)
 - `github.com/v0lka/sp4rk/agent/reflector` — failure analysis producing a `Reflection`
 - `github.com/v0lka/sp4rk/planner` — DAG plan generation, replanning, continuation
-- `github.com/v0lka/sp4rk/agents` — Subagent Profile discovery/parsing (`AgentManager`), referenced when a `PlanStep.Agent` targets a named profile
-- `github.com/v0lka/sp4rk/llm` — Router (LLM caller), ModelRegistry, token counting
-- `github.com/v0lka/sp4rk/memory` — ContextManager / ContextWindow backing each Conductor run
-- `github.com/v0lka/sp4rk/prompt` — system-prompt construction with cache-break support
+- `github.com/v0lka/fl1nt/agents` — Subagent Profile discovery/parsing (`AgentManager`), referenced when a `PlanStep.Agent` targets a named profile
+- `github.com/v0lka/fl1nt/llm` — Router (LLM caller), ModelRegistry, token counting
+- `github.com/v0lka/fl1nt/memory` — `ContextWindow` backing each Conductor run; `github.com/v0lka/fl1nt/agent` — the `ContextManager` interface it satisfies
+- `github.com/v0lka/fl1nt/prompt` — system-prompt construction with cache-break support
 
 ## Core Types
 

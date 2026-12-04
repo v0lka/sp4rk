@@ -9,8 +9,8 @@ The SDK-level single-loop task owner: a `Conductor` runs **one ReAct loop** that
 - `github.com/v0lka/sp4rk/orchestration` — `Conductor`, `ConductorConfig`, `NewConductor`, `Conductor.Run`, `WithDelegationRegistry`, `PendingDelegations`
 - `github.com/v0lka/sp4rk/agent` — `Executor.Run` (the ReAct loop the Conductor launches), `LLMCaller`, `ToolExecutor`, `Events`, `HITLHandler`, `EditVerifyRunner`, `ErrPaused`, `InterjectionConsumer`
 - `github.com/v0lka/sp4rk/orchestration` (adapters) — `NewStepOutputStore`, `NewFactStore`, `NewAttachmentStore`, `NewFinalResultStore` (Blackboard → `agent.*Store`)
-- `github.com/v0lka/sp4rk/llm` — `ModelRegistry`, `TokenCounter`, `Message`
-- `github.com/v0lka/sp4rk/memory` — `ContextManager` returned by `ContextManagerFactory`
+- `github.com/v0lka/fl1nt/llm` — `ModelRegistry`, `TokenCounter`, `Message`
+- `github.com/v0lka/fl1nt/agent` — the `ContextManager` interface returned by `orchestration.ContextManagerFactory`; `github.com/v0lka/fl1nt/memory` — `ContextWindow`, the SDK implementation of that interface
 
 ## Behavior
 

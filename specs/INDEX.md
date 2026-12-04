@@ -1,6 +1,6 @@
 # Specs Index
 
-> **Spec split (release window №3):** the primitive domains — safeio, pathutil, sysproc, strutil, appendcodec, ignore, security, prompt-building, llm-providers, oneshot, memory, skills, agents, the tool system (incl. builtins, mcp-gateway, websearch), the tools/llm-providers contracts, and the descended transport trio (llmbudget, llmtls, proxy) — are documented **canonically in the [fl1nt spec system](https://github.com/v0lka/fl1nt/blob/main/specs/INDEX.md)**; the sp4rk copies below are retained as pointers and historical origin, each carrying a **Moved to fl1nt** banner linking its canonical file. The engine domains — orchestration (conductor/executor/router/planner/reflector/subagents), framework, embedding, the agent-execution contract, and the architecture layer — remain canonical in this set for sp4rk.s external consumers.
+> **Spec split (release window №3):** the primitive domains — safeio, pathutil, sysproc, strutil, appendcodec, ignore, prompt-building, llm-providers, oneshot, memory, skills, agents, the tool system (incl. builtins, mcp-gateway, websearch), and the tools/llm-providers contracts — are documented **canonically in the [fl1nt spec system](https://github.com/v0lka/fl1nt/blob/main/specs/INDEX.md)**. The sp4rk files below for those domains are retained as pointers and historical origin: nineteen of them each carry a **Moved to fl1nt** banner linking their canonical file. Four primitive domains have **no** sp4rk-side file at all — `security` and the descended transport trio (`llmbudget`, `llmtls`, `proxy`) — and are documented only in fl1nt ([security.md](https://github.com/v0lka/fl1nt/blob/main/specs/domains/security.md), [llmbudget.md](https://github.com/v0lka/fl1nt/blob/main/specs/domains/llmbudget.md), [llmtls.md](https://github.com/v0lka/fl1nt/blob/main/specs/domains/llmtls.md), [proxy.md](https://github.com/v0lka/fl1nt/blob/main/specs/domains/proxy.md)). The engine domains — orchestration (conductor/executor/router/planner/reflector/subagents), framework, embedding, the agent-execution contract, and the architecture layer — remain canonical in this set for sp4rk's external consumers.
 
 ## Navigation by Task
 
@@ -11,7 +11,7 @@
 | Request lifecycle inside the engine                           | [architecture/data-flow.md](architecture/data-flow.md)                          |
 | Tool policies, confirmations, judge                           | [architecture/security-model.md](architecture/security-model.md)                |
 | Tool capability groups, MCP group overrides, agent tool budgets | [contracts/tools.md](contracts/tools.md), [domains/tool-system/README.md](domains/tool-system/README.md), [domains/tool-system/mcp-gateway.md](domains/tool-system/mcp-gateway.md), [domains/agents.md](domains/agents.md) |
-| Strict/session-aware ToolJudge evaluation                      | [architecture/security-model.md](architecture/security-model.md), [contracts/tools.md](contracts/tools.md), [domains/tool-system/README.md](domains/tool-system/README.md), [domains/oneshot.md](domains/oneshot.md) |
+| ToolJudger escalation and host-side judge evaluation           | [architecture/security-model.md](architecture/security-model.md), [contracts/tools.md](contracts/tools.md), [domains/tool-system/README.md](domains/tool-system/README.md) |
 | Prompt-injection defense, untrusted-content wrapping          | [architecture/security-model.md](architecture/security-model.md)                |
 | Orchestration overview (Conductor pipeline)                   | [domains/orchestration/README.md](domains/orchestration/README.md)              |
 | Conductor (runs a task end-to-end)                            | [domains/orchestration/conductor.md](domains/orchestration/conductor.md)        |
@@ -59,56 +59,47 @@
 
 ## Package Dependency Graph
 
-sp4rk is a single Go module (`github.com/v0lka/sp4rk`). Arrows show import direction (`A → B` means package A imports package B). Import direction flows downward — upper orchestration layers depend on lower primitive layers, never the reverse.
+sp4rk is the engine module (`github.com/v0lka/sp4rk`); it depends on the primitive module `github.com/v0lka/fl1nt`. Arrows show import direction (`A → B` means package A imports package B). The module arrow is one-way: sp4rk → fl1nt, never the reverse.
 
 ```
-Root — github.com/v0lka/sp4rk (Framework, Config, Execute, fluent builders) owns the
-shared infrastructure (LLM router, tool registry, MCP gateway, tool cache), creates
-per-task conductors, and imports every engine layer:
+Engine — github.com/v0lka/sp4rk (Framework, Config, Execute, fluent builders) owns the
+shared infrastructure (llm.Router, tools.ToolRegistry, MCP gateway, tool cache), creates
+conductors, and imports every engine layer plus the fl1nt primitives it surfaces:
 
-    root → agent, agent/reflector, llm, memory, orchestration, planner, skills,
-           tools, tools/builtins, tools/mcp
+    root → agent, agent/reflector, orchestration, planner,
+           fl1nt: llm, memory, skills, tools, tools/builtins, tools/mcp
 
-Upper layers (import direction flows downward, never the reverse):
+Engine layers (import direction flows downward):
 
-    orchestration   → agent, appendcodec, llm, skills, strutil, tools
-    planner         → agent, llm, oneshot, orchestration, prompt, skills, strutil, tools
-    memory          → agent, llm, prompt, security, strutil
-    agent           → llm, strutil, tools
-    agent/reflector → agent, llm, oneshot, orchestration, prompt, security, tools
-    agent/router    → agent, llm, oneshot, prompt, tools
+    orchestration   → agent, fl1nt: appendcodec, llm, skills, strutil, tools
+    planner         → agent, orchestration, fl1nt: llm, oneshot, prompt, skills, strutil, tools
+    agent           → fl1nt: agent, llm, strutil, tools
+    agent/reflector → agent, orchestration, fl1nt: llm, oneshot, prompt, security, tools
+    agent/router    → agent, fl1nt: llm, oneshot, prompt, tools
+    embedding       → fl1nt: sysproc + external libs
 
-Tool layer:
+fl1nt primitives (external module; never import sp4rk):
 
-    tools                    → llm, oneshot, pathutil, security, strutil, sysproc,
-                               tools/internal/judge_prompts
-    tools/builtins           → agent, pathutil, safeio, sysproc, tools
+    agent                    → llm, memory, tools
+    tools                    → llm, memory, pathutil, sysproc, flowsh
+    tools/builtins           → agent, llm, pathutil, safeio, strutil, sysproc, tools
     tools/builtins/websearch → tools, tools/builtins
-    tools/mcp                → sysproc, tools
-
-Supporting / leaf packages (no engine imports beyond what is listed):
-
-    oneshot   → llm                (one-shot structured-call client; consumed by planner,
-                                    agent/router, agent/reflector, and the tools judges)
-    appendcodec → safeio           (stdlib compress/gzip + klauspost/compress zstd otherwise;
-                                    consumed by orchestration's StepDumpTracker and by host
-                                    rotation wrappers)
-    skills    → pathutil, safeio, tools
-    agents    → safeio             (stdlib + yaml.v3 + log/slog otherwise; no coupling to
-                                    tools/agent/orchestration)
-    ignore    → pathutil, safeio   (external doublestar only otherwise)
-    embedding → sysproc
-    safeio    → pathutil
-    llm       → strutil
-    prompt, security, pathutil, strutil, sysproc, tools/internal/judge_prompts
-              → nothing engine-internal (sysproc additionally uses golang.org/x/sys/windows
-                behind a //go:build windows tag for process-tree containment; stdlib and
-                a no-op on non-Windows)
+    tools/mcp                → llm, sysproc, tools, tools/builtins
+    memory                   → llm, prompt, security, strutil
+    skills                   → pathutil, safeio, tools
+    agents                   → safeio
+    ignore                   → pathutil, safeio
+    oneshot                  → llm
+    appendcodec              → safeio
+    safeio                   → pathutil
+    llm                      → security, strutil
+    prompt, security, pathutil, strutil, sysproc, llmbudget, llmtls, proxy, tools/judgeprompts
+                             → leaves / near-leaves only
 ```
 
-Supporting packages — `prompt`, `oneshot`, `skills`, `agents`, `security`, `embedding`, `pathutil`, `strutil`, `sysproc`, `ignore`, `safeio`, `appendcodec` — are consumed across layers as needed and have no upward dependencies.
+Note the intentional `tools → memory` edge (the `ToolErrorKind`/`ToolResult` model) and the `agent → memory` direction (`memory` never imports `agent`). Supporting packages (`prompt`, `oneshot`, `skills`, `agents`, `security`, `embedding`, `pathutil`, `strutil`, `sysproc`, `ignore`, `safeio`, `appendcodec`) are consumed across layers and have no upward dependencies.
 
-Import rule: every arrow is one-way. `tools` and `llm` are near-leaf dependencies; they never import `agent`, `orchestration`, `planner`, or the root package. This keeps the primitive layers free of higher-level concerns and prevents import cycles.
+Import rule: within fl1nt, every arrow is one-way and no package imports sp4rk; `llm` and `tools` are near-leaf dependencies. Within sp4rk, no engine package imports `planner` except the root, and `agent` never imports `orchestration`.
 
 ## Spec Workflow and Format Reference
 

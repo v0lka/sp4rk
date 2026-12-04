@@ -17,13 +17,15 @@ The prior architectural work ensured sp4rk had zero imports of any host-applicat
 sp4rk is a standalone Go module with the path `github.com/v0lka/sp4rk`.
 
 - sp4rk's `go.mod` declares `module github.com/v0lka/sp4rk` with only the dependencies sp4rk actually imports (module-qualified paths from the `require` block): `go-anthropic` (`github.com/liushuangls/go-anthropic/v2`), `openai-go` (`github.com/openai/openai-go`), `mcp-go` (`github.com/mark3labs/mcp-go`), `tiktoken-go` (`github.com/pkoukk/tiktoken-go`), `tokenizer` (`github.com/sugarme/tokenizer`), `chromem-go` (`github.com/philippgille/chromem-go`), `onnxruntime_go` (`github.com/yalue/onnxruntime_go`), `html-to-markdown` (`github.com/JohannesKaufmann/html-to-markdown`), `go-readability` (`codeberg.org/readeck/go-readability/v2`), `doublestar` (`github.com/bmatcuk/doublestar/v4`), `klauspost/compress` (`github.com/klauspost/compress`), `sh/v3` (`mvdan.cc/sh/v3`), `flowsh` (`github.com/v0lka/flowsh`), `golang.org/x/net`, `golang.org/x/sys`, `golang.org/x/text`, `yaml.v3` (`gopkg.in/yaml.v3`).
+
+  > **Post-fl1nt-extraction note (release window №3).** The primitive packages and the dependencies listed above moved into the `github.com/v0lka/fl1nt` module. sp4rk's `go.mod` now requires **directly** only `github.com/klauspost/compress`, `github.com/philippgille/chromem-go`, `github.com/sugarme/tokenizer`, `github.com/v0lka/fl1nt` and `github.com/yalue/onnxruntime_go`; `go-anthropic`, `openai-go`, `mcp-go`, `tiktoken-go`, `sh/v3`, `flowsh`, `html-to-markdown`, `go-readability`, `doublestar`, `x/net`, `x/sys`, `x/text` and `yaml.v3` now reach sp4rk transitively through fl1nt and are listed as `// indirect`. The decision recorded here — sp4rk as its own module with an explicit, auditable `go.mod` — is unchanged; only the partition of that `require` block between direct and indirect moved.
 - A host application depends on sp4rk via its module path. For local co-development where sp4rk lives in a subdirectory of the host repo (an illustrative host-application layout), the host module uses a `replace` directive:
   ```
   require github.com/v0lka/sp4rk v0.0.0
   replace github.com/v0lka/sp4rk => ./sdk
   ```
   The `./sdk` target here is a generic host pattern — the SDK living in a `sdk/` subdirectory of the *host* repo — not a description of sp4rk's own layout. In the sp4rk module the code lives at the module root (there is no `sdk/` subdirectory), so sp4rk's own `examples/` consumer module instead points the replace at the repo root: `replace github.com/v0lka/sp4rk => ..`.
-- No `go.work` file. The host module uses the `replace` directive for local development; external consumers import `github.com/v0lka/sp4rk` directly without any replace.
+- No tracked `go.work` file. The host module uses the `replace` directive for local development; external consumers import `github.com/v0lka/sp4rk` directly without any replace. `go.work` and `go.work.sum` are gitignored (see `.gitignore`), so a local, untracked `go.work` may exist in a developer checkout for cross-repo work against a primitive checkout (e.g. `../fl1nt`) — it is never a repository artifact.
 - The host application's build/test/lint tooling runs in both modules.
 
 ## Consequences
@@ -38,7 +40,7 @@ sp4rk is a standalone Go module with the path `github.com/v0lka/sp4rk`.
 **Negative:**
 
 - Two `go.mod` files to maintain; `go mod tidy` must be run in sp4rk and in the host module.
-- Dependency version drift risk: sp4rk and the host module may pin different versions of shared dependencies (e.g. `mcp-go`). Mitigated by pinning sp4rk's versions to match the host.
+- Dependency version drift risk: sp4rk and the host module may pin different versions of shared dependencies (e.g. `github.com/v0lka/fl1nt`). Mitigated by pinning sp4rk's versions to match the host.
 - `go test ./...` from the host module root no longer covers sp4rk — the build tooling must run tests in both modules.
 
 ## Alternatives Considered

@@ -68,7 +68,7 @@ sp4rk supplies the load-bearing primitives that make the conductor design possib
 - `github.com/v0lka/sp4rk/agent/reflector` — the Reflector as a **callable library** (`Reflect`), no longer an external pipeline phase.
 - `github.com/v0lka/sp4rk/orchestration` — the DAG data structures (`Plan`, `PlanStep`, ready-step resolution), the `Blackboard` (shared task state, facts, step outputs), and the `Conductor` that drives the agent-owned loop.
 - `github.com/v0lka/sp4rk/planner` — `Plan`/`Replan` as a **library** used by conductor tools, not as a pipeline phase.
-- The context manager, compaction strategies, tool-result cache, and two-stage truncation.
+- The context manager, compaction strategies, tool-result cache, and two-stage truncation. (After the fl1nt extraction the context manager and compaction strategies live in `github.com/v0lka/fl1nt/memory`, the tool-result cache is `github.com/v0lka/fl1nt/agent.ToolResultCache` re-exported through sp4rk's `agent` package alias, and two-stage truncation is implemented in the executor — sp4rk consumes them rather than owning them.)
 
 ### What the host application supplies (conductor meta-tools)
 

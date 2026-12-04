@@ -7,9 +7,9 @@ Classifies user requests by domain, complexity, and matched skills, and (optiona
 ## Key Files
 
 - `github.com/v0lka/sp4rk/agent/router` — `Router`, `Config`, `New`, `Route`, `RoutingDecision`, `SetReasoningEffort`, `SetToolMatching`, domain constants
-- `github.com/v0lka/sp4rk/agent` — `LLMCaller` (the caller interface `Route` invokes; defined in `agent/types.go`)
-- `github.com/v0lka/sp4rk/llm` — `ExtractJSON`, `Message`
-- `github.com/v0lka/sp4rk/prompt` — prompt builder (system prompt assembled with cache-aware substitutions)
+- `github.com/v0lka/sp4rk/agent` — `LLMCaller` (the caller interface `Route` invokes; defined in `github.com/v0lka/fl1nt/agent/types.go` and re-exported as `agent.LLMCaller`)
+- `github.com/v0lka/fl1nt/llm` — `ExtractJSON`, `Message`
+- `github.com/v0lka/fl1nt/prompt` — prompt builder (system prompt assembled with cache-aware substitutions)
 - `github.com/v0lka/sp4rk/agent/router` (types) — the router defines its own minimal `SkillDescriptor{Name, Description}` used for matching; it does not import `skills`. (`skills.SkillDescriptor` is the richer type consumed by the planner.)
 
 ## Behavior

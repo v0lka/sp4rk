@@ -8,9 +8,9 @@ The delegated-execution primitive: goroutine-based wrappers around an `Executor`
 
 - `github.com/v0lka/sp4rk/agent` — `SubAgentTask`, `RunSubAgent`, `RunSubAgentsParallel`, `SubAgentResult`, `DetectToolCallSyntaxInContent`, `StepTodoUpdateFunc`, context helpers (`WithStepID`, `WithStepTodoUpdateFunc`)
 - `github.com/v0lka/sp4rk/agent` — `Executor`, `ContextManager`, `Events` (`SubAgentLaunch`/`SubAgentComplete` hooks), `NewModelProviderOverrideCaller` (provider+model pinning; the legacy `NewModelOverrideCaller` is its model-only form)
-- `github.com/v0lka/sp4rk/tools` — `ToolDescriptor`, `WithTaskContext`
+- `github.com/v0lka/fl1nt/tools` — `ToolDescriptor`, `WithTaskContext`
 - `github.com/v0lka/sp4rk/orchestration` — `CompletedStep`, DAG utilities (`FindReadySteps`) used to select independent steps, `PlanStep.Agent` (names a Subagent Profile that should execute a step)
-- `github.com/v0lka/sp4rk/agents` — `AgentManager`, `Agent` profile discovery/parsing (the layer `PlanStep.Agent` names resolve through)
+- `github.com/v0lka/fl1nt/agents` — `AgentManager`, `Agent` profile discovery/parsing (the layer `PlanStep.Agent` names resolve through)
 
 ## Behavior
 

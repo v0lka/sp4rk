@@ -1,6 +1,6 @@
 # Web Search (web_search)
 
-> **Moved to fl1nt**: the implementation this document describes lives in the [fl1nt](https://github.com/v0lka/fl1nt) module (package `github.com/v0lka/fl1nt/tools/builtins/websearch`) since the fl1nt-extraction release window №1; sp4rk requires the published module and keeps only a temporary source-compatibility bridge for the historical spellings. **The canonical spec lives in the fl1nt spec system** since release window №3 (the spec split): [fl1nt/specs/domains/tool-system/websearch.md](https://github.com/v0lka/fl1nt/blob/main/specs/domains/tool-system/websearch.md). This document is retained as the sp4rk-side pointer and historical origin.
+> **Moved to fl1nt**: the implementation this document describes lives in the [fl1nt](https://github.com/v0lka/fl1nt) module (package `github.com/v0lka/fl1nt/tools/builtins/websearch`) since the fl1nt-extraction release window №1; sp4rk requires the published module and keeps only a temporary source-compatibility bridge for the historical spellings. **The canonical spec lives in the fl1nt spec system** since release window №3 (the spec split): [fl1nt/specs/domains/tool-system/websearch.md](https://github.com/v0lka/fl1nt/blob/main/specs/domains/tool-system/websearch.md). This document is retained as the sp4rk-side pointer and historical origin. File paths in this document are relative to the fl1nt module root.
 
 ## Role
 
@@ -8,13 +8,13 @@ The `web_search` built-in tool and its provider abstraction: a pluggable `Search
 
 ## Key Files
 
-- `github.com/v0lka/sp4rk/tools/builtins/websearch/websearch.go` - the `web_search` tool (descriptor, schema, input handling, result formatting), the `SearchProvider` interface, `SearchResult`, and the `Limits` alias
-- `github.com/v0lka/sp4rk/tools/builtins/websearch/brave.go` - Brave Search API provider (`X-Subscription-Token` header auth)
-- `github.com/v0lka/sp4rk/tools/builtins/websearch/tavily.go` - Tavily API provider (key in the POST body)
-- `github.com/v0lka/sp4rk/tools/builtins/websearch/exa.go` - Exa API provider (`x-api-key` header auth, highlights extraction)
-- `github.com/v0lka/sp4rk/tools/builtins/websearch/searxng.go` - self-hosted SearXNG JSON API provider
-- `github.com/v0lka/sp4rk/tools/builtins/websearch/duckduckgo.go` - DuckDuckGo HTML scraper: request pacer, anomaly retry, HTML parsing, redirect-URL cleaning
-- `github.com/v0lka/sp4rk/tools/builtins/websearch/doc.go` - package doc
+- `tools/builtins/websearch/websearch.go` - the `web_search` tool (descriptor, schema, input handling, result formatting), the `SearchProvider` interface, `SearchResult`, and the `Limits` alias
+- `tools/builtins/websearch/brave.go` - Brave Search API provider (`X-Subscription-Token` header auth)
+- `tools/builtins/websearch/tavily.go` - Tavily API provider (key in the POST body)
+- `tools/builtins/websearch/exa.go` - Exa API provider (`x-api-key` header auth, highlights extraction)
+- `tools/builtins/websearch/searxng.go` - self-hosted SearXNG JSON API provider
+- `tools/builtins/websearch/duckduckgo.go` - DuckDuckGo HTML scraper: request pacer, anomaly retry, HTML parsing, redirect-URL cleaning
+- `tools/builtins/websearch/doc.go` - package doc
 
 ## Behavior
 
@@ -22,7 +22,7 @@ The `web_search` built-in tool and its provider abstraction: a pluggable `Search
 
 `NewTool(provider SearchProvider, limits Limits) *Tool` builds the tool; `Limits` is an alias for `builtins.WebSearchLimits` (`MaxResults int`, `Timeout time.Duration`; `DefaultWebSearchLimits()` = 5 results / 30 s). A non-positive `limits.MaxResults` is normalized to the default at construction, so the omitted-`max_results` path can only ever deliver a positive count to a provider. The tool consumes `MaxResults` only — `Timeout` is a configuration default the host applies when constructing the provider's HTTP client.
 
-Descriptor facts: name `web_search`; capability group `tools.GroupRemoteRead`; default policy `tools.PolicyAlwaysAllow`; `Untrusted: true`. The schema is an object with `query` (string, required) and `max_results` (integer, default 5). The description follows the six-part rubric (Purpose / Use when / Inputs / Outputs / Example / Anti-example) and stays within the 1200-character guard (`descriptions_guard_test.go`).
+Descriptor facts: name `web_search`; capability group `tools.GroupRemoteRead`; default policy `tools.PolicyAlwaysAllow`; `Untrusted: true`. The schema is an object with `query` (string, required) and `max_results` (integer; the default of 5 is behavioural — applied by the executor path when the parameter is omitted or non-positive — and is stated only in the property's description, not as a JSON-Schema `default` keyword). The description follows the six-part rubric (Purpose / Use when / Inputs / Outputs / Example / Anti-example) and stays within the 1200-character guard (`tools/builtins/websearch/descriptions_guard_test.go`).
 
 `Execute` flow:
 
@@ -66,7 +66,7 @@ A custom provider implements the interface and is passed to `NewTool` — the to
 | SearXNG | `searxng` | `NewSearXNGProviderWithClient(baseURL, timeout, client)` | `GET <baseURL>/search?q=&format=json` | none (self-hosted) | `results[].content` |
 | DuckDuckGo | `duckduckgo` | `NewDuckDuckGoProviderWithClient(timeout, client)` | `POST https://html.duckduckgo.com/html/` | none (scrape) | `a.result__snippet` text |
 
-Every constructor accepts an optional `*http.Client`; a nil client gets one with the given timeout. Every provider exposes `SetBaseURL` (used by tests and custom endpoints). API keys are constructor parameters the host supplies — the package reads no environment variables itself; the conventional `BRAVE_API_KEY` / `TAVILY_API_KEY` / `EXA_API_KEY` names appear in `docs/tools.md` and gate the (skipped) integration tests, along with `SEARXNG_TEST_URL` for SearXNG.
+Every constructor accepts an optional `*http.Client`; a nil client gets one with the given timeout. Every provider exposes `SetBaseURL` (used by tests and custom endpoints). API keys are constructor parameters the host supplies — the package reads no environment variables itself; the conventional `BRAVE_API_KEY` / `TAVILY_API_KEY` / `EXA_API_KEY` names gate the (skipped) provider integration tests, along with `SEARXNG_TEST_URL` for SearXNG.
 
 Results are normalized per provider into `SearchResult` and rendered in provider order; one provider serves a tool, so result lists are single-source.
 
@@ -114,4 +114,3 @@ The package is host-wired: the host constructs `websearch.NewTool(provider, limi
 ## Related Specs
 
 - [Built-in Tools](builtins.md) - tool catalog, `web_search` registration, description rubric, untrusted-output invariant
-- [Security Model](../../architecture/security-model.md) - tool policies, confirmations, and the untrusted-content wrapping this tool's output receives

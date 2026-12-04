@@ -1,14 +1,14 @@
 # String Utilities
 
-> **Moved to fl1nt**: the implementation this document describes lives in the [fl1nt](https://github.com/v0lka/fl1nt) module (package `github.com/v0lka/fl1nt/strutil`) since the fl1nt-extraction release window №1; sp4rk requires the published module and keeps only a temporary source-compatibility bridge for the historical spellings. **The canonical spec lives in the fl1nt spec system** since release window №3 (the spec split): [fl1nt/specs/domains/strutil.md](https://github.com/v0lka/fl1nt/blob/main/specs/domains/strutil.md). This document is retained as the sp4rk-side pointer and historical origin.
+> **Moved to fl1nt**: the implementation this document describes lives in the [fl1nt](https://github.com/v0lka/fl1nt) module (package `github.com/v0lka/fl1nt/strutil`) since the fl1nt-extraction release window №1; sp4rk requires the published module and keeps only a temporary source-compatibility bridge for the historical spellings. **The canonical spec lives in the fl1nt spec system** since release window №3 (the spec split): [fl1nt/specs/domains/strutil.md](https://github.com/v0lka/fl1nt/blob/main/specs/domains/strutil.md). This document is retained as the sp4rk-side pointer and historical origin. File paths in this document are relative to the fl1nt module root.
 
 ## Purpose
 
-Leaf string helpers shared across the engine: rune-safe truncation for display-facing text (step titles, tool-call previews, judge reasoning) and an invisible-character trim set for deciding whether LLM output carries visible content. The package is imported by `agent`, `llm`, `memory`, `orchestration`, `planner`, and `tools`, and imports nothing engine-internal.
+Leaf string helpers shared across this module: rune-safe truncation for display-facing text (step titles, tool-call previews, model reasoning) and an invisible-character trim set for deciding whether LLM output carries visible content. The package is imported by `llm`, `memory`, and `tools/builtins`, and it imports nothing from this module.
 
 ## Key Files
 
-- `github.com/v0lka/sp4rk/strutil/truncate.go` - the entire exported surface: `InvisibleTrimSet`, `HasVisibleContent`, `TruncateUTF8`, `TruncateUTF8AtLineBoundary`
+- `strutil/truncate.go` - the entire exported surface: `InvisibleTrimSet`, `HasVisibleContent`, `TruncateUTF8`, `TruncateUTF8AtLineBoundary`
 
 ## Core Types
 
@@ -36,7 +36,7 @@ func TruncateUTF8AtLineBoundary(s string, maxChars int) string
 
 1. `maxChars <= 0` returns the empty string.
 2. A string of at most `maxChars` runes returns unchanged.
-3. Otherwise the result keeps `maxChars-1` leading runes plus `…` (a total of `maxChars` runes); at `maxChars == 1` it keeps the first rune plus `…`.
+3. Otherwise the result keeps `maxChars-1` leading runes plus `…` (a total of `maxChars` runes); at `maxChars == 1` it keeps the first rune plus `…`, i.e. two runes — one above the nominal budget, so at that one value the "at most `maxChars` runes" wording does not hold.
 
 `TruncateUTF8AtLineBoundary` truncation decision:
 
@@ -60,8 +60,9 @@ func TruncateUTF8AtLineBoundary(s string, maxChars int) string
 
 ## Extension Points
 
-New string helpers join this package when they are engine-generic and dependency-free: the package imports only the standard library, and consumers rely on it staying free of engine-internal imports. Helpers that need path logic belong in `pathutil` instead.
+New string helpers join this package when they are generic and dependency-free: the package imports only the standard library, and consumers rely on it staying free of module-internal imports. Helpers that need path logic belong in `pathutil` instead.
 
 ## Related Specs
 
-- [Architecture Layers](../architecture/layers.md) - strutil is a supporting leaf package consumed across all layers with no upward dependencies
+- [pathutil](pathutil.md) - the sibling leaf package; path-shaped helpers live there instead
+

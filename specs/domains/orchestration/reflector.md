@@ -9,7 +9,7 @@ Provides structured self-correction. After a step fails, a `Reflector` analyses 
 - `github.com/v0lka/sp4rk/agent/reflector` — `Reflector`, `New`, `Config`, `Reflect`, `SetReasoningEffort`
 - `github.com/v0lka/sp4rk/orchestration` — `Reflector` interface, `Reflection` type, `Plan`, `Blackboard.AddReflection`/`GetReflections`
 - `github.com/v0lka/sp4rk/agent` — `LLMCaller`, `Step` (trajectory), `TrajectoryStore`
-- `github.com/v0lka/sp4rk/llm` — `ExtractJSON`
+- `github.com/v0lka/fl1nt/llm` — `ExtractJSON`
 
 ## Behavior
 

@@ -51,7 +51,12 @@ specs/
 │   ├── agents.md
 │   ├── prompt-building.md
 │   ├── embedding.md
+│   ├── framework.md
 │   ├── safeio.md
+│   ├── appendcodec.md
+│   ├── ignore.md
+│   ├── pathutil.md
+│   ├── sysproc.md
 │   └── strutil.md
 │
 ├── contracts/                      interfaces between engine and host application
@@ -88,7 +93,7 @@ Required sections in order:
 
 ## Key Files
 
-- `github.com/v0lka/sp4rk/<pkg>/file.go` - role description
+- `github.com/v0lka/sp4rk/<pkg>/file.go` (engine package) or `github.com/v0lka/fl1nt/<pkg>/file.go` (primitive package) - role description
 
 ## Core Types
 
@@ -128,7 +133,7 @@ For individual components within a domain:
 
 ## Key Files
 
-- `github.com/v0lka/sp4rk/<pkg>/file.go` - description
+- `github.com/v0lka/sp4rk/<pkg>/file.go` (engine) or `github.com/v0lka/fl1nt/<pkg>/file.go` (primitive) - description
 
 ## Behavior
 
@@ -237,11 +242,23 @@ What was evaluated and why it was rejected.
 
 ## Cross-References
 
-- Always use relative paths from the `specs/` directory
+- Links are **file-relative**: a path resolves against the directory of the spec that contains it, not against `specs/`. From a decision record, `../contracts/tools.md`; from a top-level domain spec (`domains/*.md`), `../contracts/tools.md`; from a nested domain spec (`domains/<area>/*.md`), `../../contracts/tools.md`; from `INDEX.md`, `domains/framework.md`.
 - Format: `[display text](relative/path.md)`
 - For intra-file section references: `[display text](relative/path.md#section-name)` (lowercase, hyphens)
-- When referencing source code: use the module import path, e.g. `github.com/v0lka/sp4rk/<pkg>` (optionally refined with the file or identifier name)
+- For a canonical fl1nt document with no sp4rk-side copy, use the absolute canonical URL (`https://github.com/v0lka/fl1nt/blob/main/specs/...`) so the link resolves from either module.
+- When referencing source code: use the module import path — `github.com/v0lka/sp4rk/<pkg>` for engine packages or `github.com/v0lka/fl1nt/<pkg>` for primitives (optionally refined with the file or identifier name)
 - **No line numbers** in code references. Package paths combined with identifiers (function names, interface names, struct names, field/variable names) provide sufficient specificity. Line numbers are fragile — they drift with every code change and are impractical to keep current.
+
+### Pointer spec
+
+A primitive-domain spec whose canonical text now lives in the fl1nt spec system keeps a sp4rk-side **pointer** file. Its shape is the document H1, then a blockquote banner that begins `**Moved to fl1nt**:` and names the fl1nt package, the canonical spec URL, and the "file paths in this document are relative to the fl1nt module root" caveat, followed by the canonical body verbatim.
+
+Rules:
+
+- The banner is the only sp4rk-authored text; everything after it mirrors the canonical fl1nt file verbatim, so diffing a pointer against `../fl1nt/specs/<same path>` shows nothing but the banner line and, where the next rule applies, the sanctioned link rewrite.
+- A cross-reference that cannot resolve inside sp4rk — a canonical sibling with no sp4rk copy — is rewritten to its absolute canonical URL (`https://github.com/v0lka/fl1nt/blob/main/specs/...`). That is the only sanctioned body divergence.
+- When canonical text itself drifts from the fl1nt implementation, correct **both** files in the same change so the mirror and the implementation agree.
+- Domains with no sp4rk-side file at all (`security`, `llmbudget`, `llmtls`, `proxy`) are documented only in fl1nt; do not create a stub.
 
 ## Update Protocol
 
@@ -264,7 +281,7 @@ What was evaluated and why it was rejected.
 
 - [ ] All sections from the template are present
 - [ ] Cross-references point to existing files (or files planned to exist in this spec set)
-- [ ] Code paths in Key Files use `github.com/v0lka/sp4rk/<pkg>` and are accurate
+- [ ] Code paths in Key Files use the correct module import path (`github.com/v0lka/sp4rk/<pkg>` for engine packages, `github.com/v0lka/fl1nt/<pkg>` for primitives) and are accurate
 - [ ] Invariants are stated affirmatively
 - [ ] INDEX.md reflects the current file set
 - [ ] No references to a specific host application — sp4rk specs stay engine-generic
