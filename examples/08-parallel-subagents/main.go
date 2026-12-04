@@ -3,8 +3,10 @@
 // Example 08 — Parallel Subagents (Classic API).
 //
 // The SDK exposes a low-level parallel-execution primitive that no other
-// example touches: agent.RunSubAgent / agent.RunSubAgentsParallel. (The
-// Conductor and fw.TaskF execute plan steps SEQUENTIALLY — PlanStep.Parallelible
+// example touches: RunSubAgent / RunSubAgentsParallel from the engine's agent
+// package (imported below as sp4rkagent — the primitive types they consume,
+// Events and SubAgentResult, come straight from fl1nt/agent). (The
+// Conductor and fw.TaskF execute plan steps SEQUENTIALLY — PlanStep.Parallelizable
 // is defined but never consumed.) This example shows the primitive directly.
 //
 // Two genuinely independent file-generation tasks run concurrently, each in its
@@ -24,11 +26,14 @@ import (
 	"sync"
 	"time"
 
+	"github.com/v0lka/fl1nt/agent"
 	"github.com/v0lka/fl1nt/llm"
 	"github.com/v0lka/fl1nt/tools"
 	"github.com/v0lka/fl1nt/tools/builtins"
 	"github.com/v0lka/sp4rk"
-	"github.com/v0lka/sp4rk/agent"
+	// Engine-side subagent primitives (executor, subagent tasks/runners); the
+	// shared agent vocabulary — Events, Step, results — lives in fl1nt/agent.
+	sp4rkagent "github.com/v0lka/sp4rk/agent"
 )
 
 // taskSpec describes one independent unit of parallel work.
@@ -128,11 +133,11 @@ Use the available tools. Verify your work, then call finish with a short summary
 			// Sharing one Executor across goroutines violates its
 			// single-execution invariant.
 			cm := cmFactory(systemPrompt(t.desc), modelMeta, "sliding_window")
-			exec := agent.NewExecutor(fw.LLMRouter(), fw.ToolRegistry(), 12,
-				agent.WithEvents(&agent.NoopEvents{}))
+			exec := sp4rkagent.NewExecutor(fw.LLMRouter(), fw.ToolRegistry(), 12,
+				sp4rkagent.WithEvents(&agent.NoopEvents{}))
 
 			// Launch in a goroutine; read exactly one result from the channel.
-			ch := agent.RunSubAgent(ctx, t.id, exec, cm, taskTools, t.prompt, "",
+			ch := sp4rkagent.RunSubAgent(ctx, t.id, exec, cm, taskTools, t.prompt, "",
 				&agent.NoopEvents{}, nil)
 			results[i] = <-ch // each index is written by exactly one goroutine
 		}(i, t)

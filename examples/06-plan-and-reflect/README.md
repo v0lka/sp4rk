@@ -138,7 +138,7 @@ for {
 }
 ```
 
-`FindReadySteps` returns steps whose dependencies are all completed successfully. This respects the DAG topology — a step only runs after its `DependsOn` steps are done. For parallel execution, launch each ready step in a goroutine (see `agent.RunSubAgentsParallel`).
+`FindReadySteps` returns steps whose dependencies are all completed successfully. This respects the DAG topology — a step only runs after its `DependsOn` steps are done. For parallel execution, launch each ready step in a goroutine (see `RunSubAgentsParallel` in the engine's `agent` package, demonstrated by example 08).
 
 ### 4. Capturing the trajectory
 

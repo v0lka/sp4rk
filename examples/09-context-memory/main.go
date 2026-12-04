@@ -22,11 +22,11 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/v0lka/fl1nt/agent"
 	"github.com/v0lka/fl1nt/llm"
 	"github.com/v0lka/fl1nt/tools"
 	"github.com/v0lka/fl1nt/tools/builtins"
 	"github.com/v0lka/sp4rk"
-	"github.com/v0lka/sp4rk/agent"
 )
 
 func run() error {

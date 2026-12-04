@@ -28,7 +28,7 @@ result, err := fw.RunF(ctx).System(systemPrompt).Ask(task)
 - How to implement the `tools.Tool` interface
 - How `tools.BaseTool` reduces boilerplate and declares a capability group
 - How optional `tools.GroupProvider` metadata supports group-based tool budgets
-- How to register built-in tools from `github.com/v0lka/sp4rk/tools/builtins`
+- How to register built-in tools from `github.com/v0lka/fl1nt/tools/builtins`
 - How to inject a workspace path via context
 
 ## Architecture
@@ -123,7 +123,7 @@ The calculator uses `PolicyAlwaysAllow` because it's read-only and safe. Destruc
 
 ### 4. Registering built-in tools
 
-The SDK ships ready-made tools in `github.com/v0lka/sp4rk/tools/builtins`:
+The SDK ships ready-made tools in `github.com/v0lka/fl1nt/tools/builtins`:
 
 ```go
 registry.Register(builtins.NewReadFileTool())

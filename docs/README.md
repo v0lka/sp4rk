@@ -26,7 +26,7 @@ It is a standalone library with no opinion about your UI, storage, or deployment
 - **ONNX embeddings** — a local `Embedder` runs jina-embeddings-v2-small-en through ONNX Runtime for vector search without external API calls.
 - **Prompt injection defense** — untrusted tool output (web, MCP, filesystem) can be wrapped in `<untrusted-content>` boundary tags and sanitized before entering LLM context. The wrap is a `ContextWindow` opt-in (`InjectionDefenseEnabled`) that the framework does not set — see [Security](security.md).
 
-- **Tool execution-context intelligence** — advisory `ToolJudge` evaluates mutating calls with session-aware caching; `JudgeStrict` performs a fresh, fail-safe assessment for soft confirmation gates. Severity prevents strict automation from overriding hard findings such as blacklist, SSRF, or unassessable-input violations; file-coherence and symlink checks protect session scope. See [Tool Safety & Execution Context](tool-safety.md).
+- **Tool execution-context intelligence** — the per-tool `ToolJudger` heuristic and the fail-closed confirmation funnel gate mutating calls; `JudgeSeverity` keeps a strict, host-owned judge from auto-resolving hard findings such as blacklist, SSRF, or unassessable-input violations, while file-coherence and symlink checks protect session scope. The LLM-backed judge itself is host material, not SDK code. See [Tool Safety & Execution Context](tool-safety.md).
 
 ## Quick start
 

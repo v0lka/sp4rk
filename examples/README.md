@@ -34,7 +34,7 @@ examples/
 | 07 | multi-provider-routing | `Router`, `SetModel`, composite IDs, phase-based `Models()`   |
 | 08 | parallel-subagents   | `RunSubAgent`/`RunSubAgentsParallel`, per-step Executor/CM     |
 | 09 | context-memory       | `ContextWindow`, compaction strategies, `ContextFill` events   |
-| 10 | security-and-safety  | `WrapUntrustedContent`, `ToolJudger`, `JudgeStrict`, fail-safe confirmation |
+| 10 | security-and-safety  | `WrapUntrustedContent`, `ToolJudger`, fail-safe confirmation, host-owned strict judge |
 | 11 | full-power           | multi-provider, Plan→Reflect, MCP, events, HITL, skills, Subagent Profiles, compaction, facts |
 
 Each example is a self-contained `package main` with its own `README.md`.
@@ -63,7 +63,7 @@ The examples live in a **separate Go module** (`sp4rk-examples`) that imports th
 
 ```go
 // go.mod
-require github.com/v0lka/sp4rk v0.0.0-00010101000000-000000000000
+require github.com/v0lka/sp4rk v0.18.1-0.20261203095910-1407b8b15b61
 replace github.com/v0lka/sp4rk => ..
 ```
 
@@ -121,28 +121,30 @@ Each example prints its output to stdout. Examples that require interactive inpu
 
 ## Key SDK packages
 
-| Package                              | Purpose                                             |
-|--------------------------------------|-----------------------------------------------------|
-| `github.com/v0lka/sp4rk`         | Top-level `Framework`, `Config`, `Execute`; fluent builders `NewF`/`RunF`/`TaskF` + bundles |
-| `…/agent`                            | `Executor`, `Events`, `HITLHandler`, `FinishTool`   |
-| `…/llm`                              | `Router`, `ProviderEntry`, `ModelMetadata`          |
-| `…/tools`                            | `Tool` interface, `ToolRegistry`, `BaseTool`        |
-| `…/tools/builtins`                   | Built-in tools (read_file, write_file, bash_exec, …) |
-| `…/tools/mcp`                        | MCP gateway, `ServerEntry`                          |
-| `…/orchestration`                    | `Conductor`, `Blackboard`, `Plan`, DAG utilities    |
-| `…/planner`                          | `Planner`, `Config`, `PromptSet`                    |
-| `…/agent/reflector`                  | `Reflector` for failure analysis                    |
-| `…/prompt`                           | `Builder` / `SystemPromptBuilder`, cache-break support |
-| `…/skills`                           | `SkillManager`, skill discovery                     |
-| `…/agents`                           | `AgentManager`, Subagent Profile (`AGENT.md`) discovery |
-| `…/memory`                           | `ContextWindow`, compaction strategies              |
-| `…/security`                         | `WrapUntrustedContent`, `StripUntrustedTags`        |
-| `…/agent/router`                     | `Router` classifying requests by domain, complexity, and matched skills |
-| `…/oneshot`                          | One-shot structured-output LLM calls with a parse-failure retry loop (used by the planner) |
-| `…/tools/builtins/websearch`         | `web_search` tool over external search APIs (Brave, DuckDuckGo, Exa, SearXNG, Tavily) |
-| `…/pathutil`                         | `IsWithinPath`/`IsWithinPathFold`, `SplitPathComponents`, `ResolveExistingPrefix` |
-| `…/strutil`                          | `TruncateUTF8` and related string helpers           |
-| `…/ignore`                           | Multi-root `.gitignore`/`.aiignore` resolver        |
-| `…/safeio`                           | Hardened, non-blocking filesystem opens (regular-file check) |
-| `…/sysproc`                          | Child-process console suppression + process-tree containment |
-| `…/embedding`                        | Optional ONNX-based local `Embedder`, `Tokenizer`, and chunker |
+| Package                                      | Purpose                                             |
+|----------------------------------------------|-----------------------------------------------------|
+| **`github.com/v0lka/sp4rk`** (this module)  | Top-level `Framework`, `Config`, `Execute`; fluent builders `NewF`/`RunF`/`TaskF` + bundles |
+| `…/agent`                                    | `Executor` loop, subagents, `router`, `reflector`; the shared vocabulary (`Events`/`HITLHandler`/`FinishTool`/`Step`/results) is defined in `fl1nt/agent`, which the examples import directly |
+| `…/agent/reflector`                          | `Reflector` for failure analysis                    |
+| `…/agent/router`                             | `Router` classifying requests by domain, complexity, and matched skills |
+| `…/orchestration`                            | `Conductor`, `Blackboard`, `Plan`, DAG utilities    |
+| `…/planner`                                  | `Planner`, `Config`, `PromptSet`                    |
+| `…/embedding`                                | Optional ONNX-based local `Embedder`, `Tokenizer`, and chunker |
+| **`github.com/v0lka/fl1nt/…`** (dependency) | Primitive packages the SDK builds on               |
+| `fl1nt/llm`                                  | `Router`, `ProviderEntry`, `ModelMetadata`          |
+| `fl1nt/tools`                                | `Tool` interface, `ToolRegistry`, `BaseTool`        |
+| `fl1nt/tools/builtins`                       | Built-in tools (read_file, write_file, bash_exec, …) |
+| `fl1nt/tools/builtins/websearch`             | `web_search` tool over external search APIs (Brave, DuckDuckGo, Exa, SearXNG, Tavily) |
+| `fl1nt/tools/mcp`                            | MCP gateway, `ServerEntry`                          |
+| `fl1nt/tools/judgeprompts`                   | Embedded judge system prompts                       |
+| `fl1nt/prompt`                               | `Builder` / `SystemPromptBuilder`, cache-break support |
+| `fl1nt/skills`                               | `SkillManager`, skill discovery                     |
+| `fl1nt/agents`                               | `AgentManager`, Subagent Profile (`AGENT.md`) discovery |
+| `fl1nt/memory`                               | `ContextWindow`, compaction strategies              |
+| `fl1nt/security`                             | `WrapUntrustedContent`, `StripUntrustedTags`        |
+| `fl1nt/oneshot`                              | One-shot structured-output LLM calls with a parse-failure retry loop (used by the planner) |
+| `fl1nt/pathutil`                             | `IsWithinPath`/`IsWithinPathFold`, `SplitPathComponents`, `ResolveExistingPrefix` |
+| `fl1nt/strutil`                              | `TruncateUTF8` and related string helpers           |
+| `fl1nt/ignore`                               | Multi-root `.gitignore`/`.aiignore` resolver        |
+| `fl1nt/safeio`                               | Hardened, non-blocking filesystem opens (regular-file check) |
+| `fl1nt/sysproc`                              | Child-process console suppression + process-tree containment |

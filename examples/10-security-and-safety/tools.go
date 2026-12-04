@@ -163,14 +163,15 @@ func runSecurityDemos() {
 	fmt.Printf("  in-workspace     -> %q (isError=%v)\n", inRes.Content, inRes.IsError)
 
 	// ── (c) Central strict judge — host territory ──
-	// The LLM-backed strict judge (JudgeStrict) is session-pinned host
-	// material (ADR-028: it rides the session's own router), so it lives in
-	// the host application, not in the tools SDK. A host wires its own judge
+	// The LLM-backed judge that may resolve a confirmation gate is host
+	// material (specs/architecture/security-model.md: it rides the session's
+	// own router), so it lives in the host application, not in this module.
+	// A host wires its own judge
 	// and consults it when a confirmation request may be auto-resolved; a
 	// missing provider must never degrade to ALLOW there. The SDK surface
 	// this example shows — per-tool ToolJudger, capability-group policies,
 	// and the ConfirmFunc funnel — is everything the registry itself
 	// enforces.
-	fmt.Println("\n═══════ (c) Central strict judge — host-owned (see ADR-028) ═══════")
+	fmt.Println("\n═══════ (c) Central strict judge — host-owned (specs/architecture/security-model.md) ═══════")
 	fmt.Println()
 }

@@ -106,7 +106,7 @@ tools
   ├──→ security
   ├──→ strutil
   ├──→ sysproc
-  └──→ tools/internal/judge_prompts
+  └──→ tools/judgeprompts
 
 tools/builtins
   ├──→ agent   (intentional upward edge — meta-tool context types)
@@ -145,11 +145,11 @@ ignore
 sysproc
   (stdlib on non-Windows; Windows process-tree containment uses golang.org/x/sys/windows behind a //go:build windows tag; no engine packages)
 
-pathutil, prompt, security, strutil, tools/internal/judge_prompts
+pathutil, prompt, security, strutil, tools/judgeprompts
   (pure leaves; no engine imports)
 ```
 
-The `tools` package is a near-leaf dependency — it imports `llm`, `oneshot`, `pathutil`, `security`, `strutil`, `sysproc`, and `tools/internal/judge_prompts` (for the LLM-backed `ToolJudge`), plus the external `github.com/v0lka/flowsh/api` and `github.com/v0lka/flowsh/engine` and `mvdan.cc/sh/v3/syntax` (for the deterministic shell analysis). The `llm` package is similarly foundational — it imports only `strutil`. This keeps the primitive layers free of higher-level concerns and prevents import cycles.
+The `tools` package is a near-leaf dependency — it imports `llm`, `oneshot`, `pathutil`, `security`, `strutil`, `sysproc`, and `tools/judgeprompts` (the embedded judge system prompts), plus the external `github.com/v0lka/flowsh/api` and `github.com/v0lka/flowsh/engine` and `mvdan.cc/sh/v3/syntax` (for the deterministic shell analysis). The `llm` package is similarly foundational — it imports only `strutil`. This keeps the primitive layers free of higher-level concerns and prevents import cycles.
 
 ## The ReAct loop
 

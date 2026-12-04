@@ -1,7 +1,10 @@
 # Example 08 — Parallel Subagents
 
 The SDK exposes a low-level **parallel-execution primitive** that no other
-example touches: `agent.RunSubAgent` / `agent.RunSubAgentsParallel`. (The
+example touches: `RunSubAgent` / `RunSubAgentsParallel` from the engine's
+`sp4rk/agent` package — imported as `sp4rkagent` in the code below, because the
+shared agent vocabulary (`Events`, `SubAgentResult`, `TrajectoryStore`) comes
+straight from `fl1nt/agent`. (The
 `Conductor` and `fw.TaskF` execute plan steps **sequentially** — the
 `PlanStep.Parallelizable` flag is defined but never consumed by the engine.)
 
@@ -21,7 +24,7 @@ See [`docs/subagents.md`](../../docs/subagents.md).
 
 - Why an `Executor` cannot be shared across goroutines (and why each subagent needs its own)
 - How to build a per-subagent `Executor` + `ContextManager` via `fw.ContextFactory()`
-- `agent.RunSubAgent` (one subagent, returns a result **channel**) vs. `agent.RunSubAgentsParallel` (many, blocks, input-order results)
+- `RunSubAgent` (engine `agent` package — one subagent, returns a result **channel**) vs. `RunSubAgentsParallel` (many, blocks, input-order results)
 - The `SubAgentResult` contract (`StepID`, `Output`, `Error`, `Steps`, `Summary`)
 
 ## The model
@@ -82,7 +85,7 @@ before launching — the executor syncs its step history to it each iteration:
 ```go
 store := &myTrajectoryStore{}                 // implements agent.TrajectoryStore
 stepCtx := agent.WithTrajectoryStore(ctx, store)
-ch := agent.RunSubAgent(stepCtx, …)
+ch := sp4rkagent.RunSubAgent(stepCtx, …)
 // after <-ch: store.Steps() holds the full ReAct trajectory
 ```
 

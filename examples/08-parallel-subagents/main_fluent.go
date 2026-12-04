@@ -3,7 +3,9 @@
 // Example 08 — Parallel Subagents (Fluent API, hybrid).
 //
 // The Framework is assembled fluently with sp4rk.NewF, but the actual parallel
-// run uses the low-level agent.RunSubAgentsParallel escape hatch — there is no
+// run uses the low-level RunSubAgentsParallel escape hatch from the engine's
+// agent package (imported below as sp4rkagent; the primitive types come from
+// fl1nt/agent) — there is no
 // pure-fluent API for parallel subagent execution (fw.TaskF runs steps
 // sequentially). This mirrors the capstone's "fluent assembly + classic escape"
 // philosophy.
@@ -18,10 +20,13 @@ import (
 	"os"
 	"time"
 
+	"github.com/v0lka/fl1nt/agent"
 	"github.com/v0lka/fl1nt/llm"
 	"github.com/v0lka/fl1nt/tools"
 	"github.com/v0lka/sp4rk"
-	"github.com/v0lka/sp4rk/agent"
+	// Engine-side subagent primitives (executor, subagent tasks/runners); the
+	// shared agent vocabulary — Events, Step, results — lives in fl1nt/agent.
+	sp4rkagent "github.com/v0lka/sp4rk/agent"
 )
 
 // taskSpec describes one independent unit of parallel work.
@@ -85,12 +90,12 @@ and a requirements.txt (it may be empty). Read app.py back to verify it was writ
 
 	// Build one SubAgentTask per unit of work: each gets its OWN fresh
 	// Executor + ContextManager (an Executor cannot be shared concurrently).
-	agents := make([]agent.SubAgentTask, len(tasks))
+	agents := make([]sp4rkagent.SubAgentTask, len(tasks))
 	for i, t := range tasks {
 		cm := cmFactory(systemPrompt(t.desc), modelMeta, "sliding_window")
-		exec := agent.NewExecutor(fw.LLMRouter(), fw.ToolRegistry(), 12,
-			agent.WithEvents(&agent.NoopEvents{}))
-		agents[i] = agent.SubAgentTask{
+		exec := sp4rkagent.NewExecutor(fw.LLMRouter(), fw.ToolRegistry(), 12,
+			sp4rkagent.WithEvents(&agent.NoopEvents{}))
+		agents[i] = sp4rkagent.SubAgentTask{
 			StepID:    t.id,
 			Executor:  exec,
 			CM:        cm,
@@ -104,7 +109,7 @@ and a requirements.txt (it may be empty). Read app.py back to verify it was writ
 	// until all report. Results come back in INPUT order (not completion
 	// order): a slow agent blocks later results from being returned.
 	start := time.Now()
-	results := agent.RunSubAgentsParallel(ctx, agents)
+	results := sp4rkagent.RunSubAgentsParallel(ctx, agents)
 
 	fmt.Printf("\n══════ Parallel execution done in %v ══════\n", time.Since(start).Round(time.Millisecond))
 	for _, r := range results {

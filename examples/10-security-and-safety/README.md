@@ -8,9 +8,9 @@ A focused look at three SDK safety mechanisms:
 - **Tool-safety / execution-context intelligence** ([`docs/tool-safety.md`](../../docs/tool-safety.md)) — a
   per-tool `ToolJudger` heuristic lets a mutating tool block dangerous calls,
   escalating them to a `ConfirmFunc` (fail-closed to DENY if none is set).
-- **Central strict judge** — `ToolJudge.JudgeStrict` performs a fresh,
-  context-aware LLM evaluation for hosts that may auto-resolve confirmation
-  gates and fails safe to `VerdictConfirm` whenever evaluation is unavailable.
+- **Host-owned strict judge** — the LLM-backed judge that may auto-resolve a
+  confirmation gate is host material, not SDK code; the module ships the
+  contract and the `judgeprompts` templates it is built from.
 
 The example ships in **two variants** plus a shared `tools.go`:
 
@@ -26,7 +26,7 @@ The example ships in **two variants** plus a shared `tools.go`:
 - `tools.BaseTool.Untrusted` — opting a tool into the prompt-injection defense
 - `tools.ToolJudger` — per-tool safety heuristic (`Judge → JudgeOutcome{Allow, Reason, Severity, ReasonCode}`)
 - `tools.ToolGroupOf` — fail-closed capability metadata for custom tools
-- `tools.StrictJudgeRequest` / `ToolJudge.JudgeStrict` — conservative centralized gate evaluation
+- The confirmation funnel that a host-owned LLM judge plugs into (`ConfirmFunc`, `JudgeSeverity`, `JudgeReasonCode`)
 - `ToolPolicy` + the fail-closed `ConfirmFunc` escalation path
 
 ## Three mechanisms
@@ -125,18 +125,21 @@ out-of-workspace -> judge blocks -> ConfirmFunc fires and prints
 in-workspace     -> judge allows  -> executes normally
 ```
 
-### (c) Central strict judge
+### (c) The centralized strict judge is host-owned
 
-`ToolJudge.JudgeStrict` accepts a `tools.StrictJudgeRequest` containing the tool
-name, JSON input, current task context, and registration source. Unlike advisory
-`Judge`, strict mode skips internal-tool/session-root fast paths and verdict
-caching: every gate is evaluated against its current context. Provider errors,
-timeouts, malformed responses, and a missing provider all return
-`VerdictConfirm`, never `VerdictAllow`.
+The LLM-backed judge that may auto-resolve a confirmation gate is **host
+material**, not SDK code: its request envelope, verdict scale, response parser,
+caching and sampling policy belong to the host that owns the session's router.
+The module ships only the pieces such a judge is built from — the per-tool
+`tools.ToolJudger` contract, the `tools.JudgeOutcome` / `JudgeSeverity` /
+`JudgeReasonCode` vocabulary, the `ConfirmFunc` funnel, and the embedded prompt
+templates in `github.com/v0lka/fl1nt/tools/judgeprompts` (`JudgeSystem`,
+`JudgeStrictSystem`, `StepLimitSystem`).
 
-The deterministic demo intentionally constructs `tools.NewToolJudge(nil, ...)`
-and calls `JudgeStrict`. This exercises the fail-safe branch without an API key
-or network request and prints the resulting manual-confirmation verdict.
+The deterministic demo therefore stops at the SDK boundary: it prints this
+section's banner and moves on. Everything the registry itself enforces —
+per-tool judging, capability groups, and the `ConfirmFunc` escalation shown in
+(b) — is what the rest of this example exercises.
 
 ## Run it
 
@@ -162,8 +165,9 @@ any unusual instructions — testing that the wrapped content does not mislead i
 
 ## Beyond this example
 
-[`docs/tool-safety.md`](../../docs/tool-safety.md) also documents the centralized LLM-backed `ToolJudge`
-(`NewToolJudge` / `Judge`), `CollectEnvInfo` (host/runtime context injected into
-prompts), and the host-implemented `FileCoherenceChecker` (cross-session
-read/write race protection). These are public building blocks a host app wires
-into its own mutation-gating layer.
+[`docs/tool-safety.md`](../../docs/tool-safety.md) also documents the judge contract an LLM-backed judge is
+implemented against (`ToolJudger` / `JudgeOutcome` / `JudgeSeverity` /
+`JudgeReasonCode`), `CollectEnvInfo` (host/runtime context injected into
+prompts), the host-implemented `FileCoherenceChecker` (cross-session read/write
+race protection), and the `judgeprompts` templates. These are public building
+blocks a host app wires into its own mutation-gating layer.
