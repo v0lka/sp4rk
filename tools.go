@@ -20,6 +20,22 @@ func FileTools() []tools.Tool {
 	}
 }
 
+// ReadOnlyFileTools returns a read-only view of the workspace: read_file,
+// list_directory, glob, and ripgrep. Every tool in the bundle only inspects
+// the filesystem — none writes, edits, creates, or deletes — so it is safe
+// for agents whose job is to investigate and report rather than modify
+// (explorers, reviewers, verifiers) or for sandbox-hostile environments.
+// Mutating tools (write/edit/mkdir/delete) are deliberately excluded; pair
+// with FileTools or CodeTools when the agent must change files.
+func ReadOnlyFileTools() []tools.Tool {
+	return []tools.Tool{
+		builtins.NewReadFileTool(),
+		builtins.NewListDirectoryTool(),
+		builtins.NewGlobTool(),
+		builtins.NewRipgrepTool(),
+	}
+}
+
 // MemoryTools returns the blackboard fact-memory tools: store_fact and
 // search_facts. Use these when steps need to share findings with later steps.
 func MemoryTools() []tools.Tool {
@@ -96,6 +112,13 @@ func Tools(ts ...tools.Tool) []tools.Tool {
 // edit, list, glob, mkdir).
 func (b *FrameworkBuilder) FileTools() *FrameworkBuilder {
 	b.opts.tools = append(b.opts.tools, FileTools()...)
+	return b
+}
+
+// ReadOnlyFileTools registers the read-only workspace bundle (read_file,
+// list_directory, glob, ripgrep) — inspection only, no filesystem mutation.
+func (b *FrameworkBuilder) ReadOnlyFileTools() *FrameworkBuilder {
+	b.opts.tools = append(b.opts.tools, ReadOnlyFileTools()...)
 	return b
 }
 

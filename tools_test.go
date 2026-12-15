@@ -27,6 +27,50 @@ func TestMemoryTools(t *testing.T) {
 	assertSameSet(t, "MemoryTools", got, want)
 }
 
+func TestReadOnlyFileTools(t *testing.T) {
+	bundle := ReadOnlyFileTools()
+	got := toolNames(bundle)
+	want := []string{"read_file", "list_directory", "glob", "ripgrep"}
+	assertSameSet(t, "ReadOnlyFileTools", got, want)
+	if len(bundle) != 4 {
+		t.Fatalf("ReadOnlyFileTools len = %d, want exactly 4", len(bundle))
+	}
+
+	// No mutating tool may sneak into the read-only bundle.
+	for _, banned := range []string{"write_file", "edit_file", "create_directory", "delete_file", "delete_directory"} {
+		for _, name := range got {
+			if name == banned {
+				t.Errorf("ReadOnlyFileTools contains mutating tool %q", name)
+			}
+		}
+	}
+
+	// Every tool must sit in the local_read capability group — the taxonomy's
+	// guarantee that a tool only inspects the filesystem.
+	for _, tool := range bundle {
+		if g := tools.ToolGroupOf(tool); g != tools.GroupLocalRead {
+			t.Errorf("tool %q group = %q, want %q (read-only guarantee)", tool.Name(), g, tools.GroupLocalRead)
+		}
+	}
+}
+
+// TestReadOnlyFileToolsDisjointFromFileTools pins the composition contract:
+// the read-only bundle is exactly the non-mutating subset of FileTools plus
+// ripgrep, so the two bundles can be swapped without hidden overlap effects.
+func TestReadOnlyFileToolsDisjointFromFileTools(t *testing.T) {
+	readOnly := toolNames(ReadOnlyFileTools())
+	fileTools := toolNames(FileTools())
+	fileSet := make(map[string]bool, len(fileTools))
+	for _, name := range fileTools {
+		fileSet[name] = true
+	}
+	for _, name := range readOnly {
+		if name != "ripgrep" && !fileSet[name] {
+			t.Errorf("ReadOnlyFileTools tool %q is not part of FileTools (unexpected drift)", name)
+		}
+	}
+}
+
 func TestCodeTools(t *testing.T) {
 	got := toolNames(CodeTools())
 	want := []string{

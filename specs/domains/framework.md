@@ -11,7 +11,7 @@ The root package (`github.com/v0lka/sp4rk`) is the engine's only entry point: it
 - `github.com/v0lka/sp4rk` (`options.go`) — the `Option` functional-options set and the matching `FrameworkBuilder` setters (`ConfirmFunc`, `AutoApprove`, `HITL`, `MaxSteps`, `Streaming`, `Logger`, `NoAutoFinish`)
 - `github.com/v0lka/sp4rk` (`run.go`) — `RunBuilder`, `Framework.RunF`, `FrameworkBuilder.Run`, `RunBuilder.Ask`
 - `github.com/v0lka/sp4rk` (`task.go`) — `TaskBuilder`, `Framework.TaskF`, `FrameworkBuilder.Task`, `Execute`, `runPlanned`, `runStep`, `planCompletionStatus`
-- `github.com/v0lka/sp4rk` (`tools.go`) — tool bundles `FileTools`/`MemoryTools`/`CodeTools`/`FinishTool`/`AllBuiltinTools`/`Tools`
+- `github.com/v0lka/sp4rk` (`tools.go`) — tool bundles `FileTools`/`ReadOnlyFileTools`/`MemoryTools`/`CodeTools`/`FinishTool`/`AllBuiltinTools`/`Tools`
 - `github.com/v0lka/sp4rk` (`mcp.go`) — `MCPStdio`/`MCPHTTP` entry constructors and builder methods
 - `github.com/v0lka/sp4rk` (`provider.go`) — `Anthropic`/`OpenAI`/`OpenAICompatible` entry constructors and builder methods
 - `github.com/v0lka/sp4rk` (`prompts.go`) — `DefaultPromptSet` (planner prompts) and `DefaultReflectorPrompt`
@@ -26,7 +26,7 @@ type Framework struct { /* llmRouter, tools, modelReg, mcpGateway, toolCache, lo
 type Config struct {
     LLM                 LLMConfig                    // providers + default model + retry/backoff + output reserve
     MCP                 *MCPConfig                   // nil = no MCP integration
-    Execution           ExecutionConfig              // MaxSteps, budgets, Streaming
+    Execution           ExecutionConfig              // MaxSteps, budgets, Streaming, StopTools
     Compaction          CompactionConfig             // strategy + 85/92/98 thresholds
     HITL                agent.HITLHandler            // nil = defaults (allow calls, deny extensions)
     ConfirmFunc         tools.ConfirmFunc            // fail-closed confirmation channel
@@ -71,6 +71,8 @@ Shutdown() (sync.Once) stops the MCP gateway.
 - The fluent build delegates to `New` and returns the same `*Framework` type; `mergeConfig` allocates fresh slice/map storage so the base `Config` and its collections are never aliased or mutated.
 - `NewF` sets `autoFinish: true`; the finish tool registers after all accumulated tools, and `NoAutoFinish`/`WithoutAutoFinish` disables the registration.
 - A `Streaming` builder call always overrides a `Streaming: true` arriving from a base `Config` (the explicit value wins; tracked separately from the `0`-means-default sentinel).
+- `NewConductor` threads `Config.Execution.StopTools` into `orchestration.ConductorConfig.StopTools`; the empty slice (default) leaves the executor's stop-tool set unset, preserving the previous behavior.
+- `ReadOnlyFileTools` returns exactly the four `local_read` tools (`read_file`, `list_directory`, `glob`, `ripgrep`) — the inspection-only subset of `FileTools` plus `ripgrep`; no mutating tool is included.
 - `TaskBuilder` defaults: `MaxRetries` 2, `MaxReplans` 3, `Compaction` `sliding_window`; without `.Plan()`, `Execute` runs a single `Conductor.Run`.
 - Planning runs on `planModel` (else the active model), execution on `execModel` (the Conductor is pinned to it via `SetModel`), and the planning model is restored afterwards; mid-loop switch failures are non-fatal and surfaced via `OnServiceMeta`.
 - A cooperative pause suspends the DAG immediately: the step is not retried, reflected on, or recorded as failed; its trajectory stays on the blackboard for resume.
@@ -89,6 +91,7 @@ Shutdown() (sync.Once) stops the MCP gateway.
 | `Execution.PreWarningPercent` | disabled (`0`) | Pre-compaction store_fact nudge threshold. |
 | `Execution.ToolCacheTTLSeconds` | `300` | `0` → 5 minutes; negative disables the cache. |
 | `Execution.Streaming` | `false` | Opt-in `AssistantChunk` deltas. |
+| `Execution.StopTools` | `nil` | Ordinary tool names that terminate the run when they execute successfully; `NewConductor` threads the slice into `ConductorConfig.StopTools` (executor `SetStopTools`). Empty preserves the non-terminating behavior. |
 | `LLM.MaxRetries` / `InitialBackoff` / `MaxBackoff` | `3` / `1s` / `30s` | Resolved by `llm.NewRouter`; negative = explicitly 0. |
 | `LLM.OutputTokenReserve` | `4096` | Reserves window space for model output. |
 | `Compaction.Strategy` | `sliding_window` | Unrecognized names fall back to sliding window. |

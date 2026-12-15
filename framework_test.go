@@ -78,6 +78,29 @@ func TestBuilderToolsRegisters(t *testing.T) {
 	}
 }
 
+func TestBuilderReadOnlyFileToolsRegisters(t *testing.T) {
+	fw, err := NewF().
+		Provider(dummyProvider()).
+		ReadOnlyFileTools().
+		Build()
+	if err != nil {
+		t.Fatalf("Build: unexpected error: %v", err)
+	}
+	t.Cleanup(func() { _ = fw.Shutdown() })
+
+	names := registryNames(t, fw)
+	for _, want := range []string{"read_file", "list_directory", "glob", "ripgrep"} {
+		if !names[want] {
+			t.Errorf("expected read-only tool %q to be registered", want)
+		}
+	}
+	for _, banned := range []string{"write_file", "edit_file", "create_directory", "delete_file", "delete_directory"} {
+		if names[banned] {
+			t.Errorf("mutating tool %q must not be registered by ReadOnlyFileTools", banned)
+		}
+	}
+}
+
 func TestNewNoProviderError(t *testing.T) {
 	_, err := NewF().Build()
 	if err == nil {

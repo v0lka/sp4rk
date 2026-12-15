@@ -54,6 +54,7 @@ no postfix is needed.
 
 ### Tools
 - `.FileTools()` / `.MemoryTools()` / `.CodeTools()` / `.AllBuiltinTools()` — register a bundle
+- `.ReadOnlyFileTools()` — register the read-only inspection bundle (`read_file`, `list_directory`, `glob`, `ripgrep`); no filesystem mutation
 - `.Tools(ts…)` — append arbitrary tools (custom tools, pre-assembled slices)
 
 ### MCP

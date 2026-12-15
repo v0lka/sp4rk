@@ -228,6 +228,17 @@ type ExecutionConfig struct {
 	// (explicitly unset). Values <= 1 behave like the legacy per-step
 	// advance.
 	MutationCohortSize int
+
+	// StopTools lists ordinary tool names that TERMINATE the ReAct loop when
+	// they execute successfully (threaded to the executor via
+	// agent.Executor.SetStopTools; see orchestration.ConductorConfig.StopTools).
+	// A host can use it to enforce a turn boundary at the executor level: the
+	// run ends the moment a listed tool executes successfully, without
+	// depending on the model to stop calling tools. The tool's observation
+	// becomes the result Output and the model's final text lands in the
+	// result Summary. A failed call to a stop tool never terminates the run.
+	// Empty (default) preserves the previous behavior.
+	StopTools []string
 }
 
 // CompactionConfig configures context window compaction.
@@ -436,6 +447,7 @@ func (fw *Framework) NewConductor(systemPrompt orchestration.SystemPromptFactory
 		PreWarningPercent: fw.cfg.Execution.PreWarningPercent,
 		ToolCache:         fw.toolCache,
 		Streaming:         fw.cfg.Execution.Streaming,
+		StopTools:         fw.cfg.Execution.StopTools,
 	}
 
 	return orchestration.NewConductor(conductorCfg), nil

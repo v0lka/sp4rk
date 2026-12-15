@@ -12,7 +12,7 @@ go get github.com/v0lka/sp4rk@latest
 
 ### Go version
 
-Go **1.27.4+** is required. The SDK's `go.mod` declares this version (`go 1.27.4`); older toolchains will fail to build.
+Go **1.27.5+** is required. The SDK's `go.mod` declares this version (`go 1.27.5`); older toolchains will fail to build.
 
 ### API keys
 
@@ -68,6 +68,7 @@ Everything starts with [`sp4rk.Config`](../framework.go), passed to [`sp4rk.New`
 | `ToolCacheTTLSeconds` | `int` | `300` | TTL for cached tool results, enabling `tool_result_read` fragmentation for truncated outputs. Negative disables the cache. |
 | `MaxDependencyContextChars` | `int` | `8000` | Character limit for step dependency summaries passed to dependent steps. |
 | `Streaming` | `bool` | `false` | Streams the LLM's text output live: the executor forwards deltas as `agent.Events.AssistantChunk` as they arrive from the provider, instead of a single chunk at finalization. Opt-in. |
+| `StopTools` | `[]string` | `nil` | Ordinary tool names that **terminate the run** when they execute successfully (threaded to the executor via `agent.Executor.SetStopTools`; see [orchestration.md](orchestration.md)): the run ends with `Status=success`, the tool's observation as `Output`, and the model's final text in `Summary`. A failed call to a stop tool never terminates the run. |
 
 ### CompactionConfig
 
