@@ -6,7 +6,7 @@ require (
 	github.com/klauspost/compress v1.20.3
 	github.com/philippgille/chromem-go v0.7.0
 	github.com/sugarme/tokenizer v0.3.0
-	github.com/v0lka/fl1nt v0.4.4
+	github.com/v0lka/fl1nt v0.4.7
 	github.com/yalue/onnxruntime_go v1.29.0
 )
 
@@ -39,7 +39,7 @@ require (
 	github.com/tidwall/match v1.1.1 // indirect
 	github.com/tidwall/pretty v1.2.1 // indirect
 	github.com/tidwall/sjson v1.2.5 // indirect
-	github.com/v0lka/flowsh v0.10.0 // indirect
+	github.com/v0lka/flowsh v0.11.0 // indirect
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
 	golang.org/x/image v0.45.0 // indirect
 	golang.org/x/net v0.65.0 // indirect

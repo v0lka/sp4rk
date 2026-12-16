@@ -3,7 +3,7 @@ module sp4rk-examples
 go 1.27.5
 
 require (
-	github.com/v0lka/fl1nt v0.4.4
+	github.com/v0lka/fl1nt v0.4.7
 	github.com/v0lka/sp4rk v0.18.1-0.20261203095910-1407b8b15b61
 )
 
@@ -31,7 +31,7 @@ require (
 	github.com/tidwall/match v1.1.1 // indirect
 	github.com/tidwall/pretty v1.2.1 // indirect
 	github.com/tidwall/sjson v1.2.5 // indirect
-	github.com/v0lka/flowsh v0.10.0 // indirect
+	github.com/v0lka/flowsh v0.11.0 // indirect
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
 	golang.org/x/image v0.45.0 // indirect
 	golang.org/x/net v0.65.0 // indirect
